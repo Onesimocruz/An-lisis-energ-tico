@@ -1,0 +1,1704 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Energético</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Syne:wght@400;600;700&display=swap');
+:root{
+  --bg:#0a0c12;--bg2:#12151f;--bg3:#1c2030;--bg4:#232840;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);
+  --text:#dde2f0;--muted:#6b7394;--faint:#3a4060;
+  --accent:#5b8df6;--green:#34d399;--amber:#fbbf24;
+  --red:#f87171;--purple:#a78bfa;--teal:#2dd4bf;--pink:#f472b6;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Syne',system-ui,sans-serif;min-height:100vh;overflow-x:hidden}
+.header{background:var(--bg2);border-bottom:1px solid var(--border);padding:14px 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:200}
+.logo{display:flex;align-items:center;gap:12px}
+.logo-icon{width:32px;height:32px;border-radius:8px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:15px}
+.logo-title{font-size:16px;font-weight:700;letter-spacing:-.01em}
+.logo-sub{font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-top:1px}
+.header-right{display:flex;align-items:center;gap:10px}
+.file-count{font-size:11px;font-family:'JetBrains Mono',monospace;color:var(--muted);background:var(--bg3);border:1px solid var(--border2);border-radius:6px;padding:4px 10px}
+.file-count span{color:var(--accent);font-weight:600}
+.upload-section{padding:28px;background:var(--bg)}
+.drop-zone{border:2px dashed var(--border2);border-radius:16px;padding:40px 28px;text-align:center;cursor:pointer;transition:all .2s;position:relative;background:var(--bg2);display:block}
+.drop-zone.drag-over{border-color:var(--accent);background:rgba(91,141,246,.06)}
+.drop-zone-icon{font-size:36px;margin-bottom:14px;opacity:.7}
+.drop-zone-title{font-size:17px;font-weight:700;margin-bottom:6px}
+.drop-zone-sub{font-size:13px;color:var(--muted)}
+.btn-upload{display:inline-flex;align-items:center;gap:7px;background:var(--accent);color:#fff;border:none;border-radius:8px;padding:9px 20px;font-size:13px;font-weight:600;cursor:pointer;font-family:'Syne',sans-serif;margin-top:14px;transition:opacity .15s}
+.btn-upload:hover{opacity:.85}
+.file-list{margin-top:16px;display:flex;flex-direction:column;gap:8px}
+.file-item{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:10px 14px;display:flex;align-items:center;gap:12px;animation:fadeIn .2s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.file-item-icon{font-size:18px}
+.file-item-info{flex:1;min-width:0}
+.file-item-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file-item-meta{font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-top:2px}
+.file-item-status{font-size:11px;font-weight:600}
+.file-item-status.ok{color:var(--green)}.file-item-status.err{color:var(--red)}.file-item-status.loading{color:var(--amber)}
+.btn-remove{background:none;border:none;color:var(--muted);cursor:pointer;font-size:16px;padding:2px 6px;border-radius:4px;transition:color .15s}
+.btn-remove:hover{color:var(--red)}
+.upload-actions{display:flex;gap:10px;margin-top:12px;align-items:center}
+.btn-analyze{background:var(--green);color:#0a0c12;border:none;border-radius:8px;padding:10px 24px;font-size:14px;font-weight:700;cursor:pointer;font-family:'Syne',sans-serif;transition:all .15s;display:flex;align-items:center;gap:8px}
+.btn-analyze:hover{opacity:.9;transform:translateY(-1px)}
+.btn-analyze:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.btn-clear{background:transparent;border:1px solid var(--border2);color:var(--muted);border-radius:8px;padding:10px 18px;font-size:13px;cursor:pointer;font-family:'Syne',sans-serif}
+.btn-clear:hover{border-color:var(--red);color:var(--red)}
+.upload-hint{font-size:12px;color:var(--muted)}
+.dashboard{display:none;padding:0 28px 28px}
+.dashboard.visible{display:block}
+.controls{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:14px 18px;margin-bottom:18px;display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
+.ctrl-group{display:flex;flex-direction:column;gap:5px}
+.ctrl-label{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600;font-family:'JetBrains Mono',monospace}
+.ctrl-sel,input[type=date],input[type=number]{background:var(--bg3);border:1px solid var(--border2);color:var(--text);border-radius:8px;padding:7px 10px;font-size:13px;outline:none;font-family:'Syne',sans-serif}
+input[type=date]{color-scheme:dark}
+input[type=number]{width:68px}
+.ctrl-sel:focus,input:focus{border-color:var(--accent)}
+.btn-apply{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:8px 18px;font-size:13px;font-weight:600;cursor:pointer;font-family:'Syne',sans-serif}
+.btn-apply:hover{opacity:.85}
+.btn-reset{background:transparent;border:1px solid var(--border2);color:var(--text);border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer;font-family:'Syne',sans-serif}
+.btn-reset:hover{background:var(--bg3)}
+.btn-pdf{background:var(--amber);color:#0a0c12;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;font-family:'Syne',sans-serif;display:inline-flex;align-items:center;gap:6px;transition:all .15s}
+.btn-pdf:hover{opacity:.85;transform:translateY(-1px)}
+.tgl{display:flex;gap:3px}
+.tgl-b{padding:6px 12px;border-radius:7px;font-size:12px;cursor:pointer;border:1px solid var(--border2);background:transparent;color:var(--muted);font-family:'Syne',sans-serif;transition:all .15s}
+.tgl-b.on{background:var(--bg3);color:var(--text);border-color:var(--accent)}
+.var-pills{display:flex;gap:4px;flex-wrap:wrap}
+.vpill{padding:5px 12px;border-radius:20px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid var(--border2);background:transparent;color:var(--muted);font-family:'JetBrains Mono',monospace;transition:all .15s}
+.vpill.on.load{background:rgba(91,141,246,.18);color:#5b8df6;border-color:#5b8df6}
+.vpill.on.main{background:rgba(52,211,153,.18);color:#34d399;border-color:#34d399}
+.vpill.on.bat{background:rgba(167,139,250,.18);color:#a78bfa;border-color:#a78bfa}
+.peak-banner{background:var(--bg2);border:1px solid rgba(45,212,191,.2);border-radius:12px;padding:16px;margin-bottom:18px}
+.peak-block{flex:1;min-width:200px;padding:4px 20px}
+.peak-block:first-child{padding-left:0}
+.peak-block:not(:last-child){border-right:1px solid var(--border)}
+.peak-lbl{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--teal);font-weight:600;font-family:'JetBrains Mono',monospace;margin-bottom:6px;display:flex;align-items:center;gap:5px}
+.peak-lbl::before{content:'';display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--teal)}
+.peak-val{font-size:26px;font-weight:700;line-height:1;font-family:'JetBrains Mono',monospace}
+.peak-kw{font-size:13px;color:var(--muted);margin-left:4px}
+.peak-meta{font-size:11px;color:var(--muted);margin-top:5px;font-family:'JetBrains Mono',monospace}
+.peak-meta strong{color:var(--text)}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:11px;margin-bottom:18px}
+.kpi{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:14px;position:relative;overflow:hidden}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.kpi.bl::before{background:var(--accent)}.kpi.gr::before{background:var(--green)}
+.kpi.am::before{background:var(--amber)}.kpi.pu::before{background:var(--purple)}.kpi.tl::before{background:var(--teal)}.kpi.pk::before{background:var(--pink)}
+.kpi-lbl{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:8px;font-family:'JetBrains Mono',monospace}
+.kpi-val{font-size:24px;font-weight:700;line-height:1;font-family:'JetBrains Mono',monospace}
+.kpi-unit{font-size:12px;color:var(--muted);margin-left:3px}
+.kpi-sub{font-size:11px;color:var(--muted);margin-top:5px;font-family:'JetBrains Mono',monospace}
+.kpi-bdg{display:inline-block;font-size:10px;padding:2px 8px;border-radius:99px;font-weight:600;margin-top:5px;font-family:'JetBrains Mono',monospace}
+.bdg-am{background:rgba(251,191,36,.12);color:var(--amber)}.bdg-tl{background:rgba(45,212,191,.12);color:var(--teal)}
+.cc{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:14px}
+.ch{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px}
+.ct{font-size:14px;font-weight:700}.cd{font-size:11px;color:var(--muted);margin-top:2px}
+.cl{display:flex;gap:14px;font-size:12px;color:var(--muted);flex-wrap:wrap;font-family:'JetBrains Mono',monospace}
+.ld{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:4px}
+.cg2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+@media(max-width:820px){.cg2{grid-template-columns:1fr}}
+.tabs{display:flex;gap:3px;margin-bottom:14px;flex-wrap:wrap}
+.tab{padding:7px 16px;border-radius:8px;font-size:13px;cursor:pointer;border:1px solid transparent;color:var(--muted);background:transparent;font-family:'Syne',sans-serif;font-weight:600;transition:all .15s}
+.tab.on{background:var(--bg3);border-color:var(--border2);color:var(--text)}
+.sec{display:none}.sec.on{display:block}
+.nores{text-align:center;padding:40px;color:var(--muted);font-family:'JetBrains Mono',monospace}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{padding:9px 12px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);border-bottom:1px solid var(--border);cursor:pointer;user-select:none;white-space:nowrap;font-family:'JetBrains Mono',monospace}
+thead th:hover{color:var(--text)}
+tbody tr{border-bottom:1px solid var(--border);transition:background .1s}
+tbody tr:hover{background:rgba(255,255,255,.025)}
+tbody td{padding:8px 12px;font-family:'JetBrains Mono',monospace;font-size:12px}
+.bi{display:inline-block;height:3px;border-radius:2px;vertical-align:middle;margin-left:7px;opacity:.5}
+.range-info{font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:6px 12px;display:inline-flex;align-items:center;gap:6px}
+.range-info::before{content:'';display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--green)}
+.progress-bar{height:2px;background:var(--border);border-radius:1px;margin-top:8px;overflow:hidden}
+.progress-fill{height:100%;background:var(--accent);border-radius:1px;transition:width .3s}
+.spinner{width:16px;height:16px;border:2px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* PDF Modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:1000;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+.modal-overlay.hidden{display:none}
+.modal-box{background:var(--bg2);border:1px solid var(--border2);border-radius:16px;padding:28px;width:480px;max-width:95vw;max-height:90vh;overflow-y:auto}
+.modal-title{font-size:18px;font-weight:700;margin-bottom:4px}
+.modal-sub{font-size:12px;color:var(--muted);margin-bottom:20px}
+.modal-row{display:flex;flex-direction:column;gap:5px;margin-bottom:14px}
+.modal-label{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600;font-family:'JetBrains Mono',monospace}
+.modal-input{background:var(--bg3);border:1px solid var(--border2);color:var(--text);border-radius:8px;padding:8px 12px;font-size:13px;outline:none;font-family:'Syne',sans-serif;width:100%}
+.modal-input:focus{border-color:var(--accent)}
+.modal-checks{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.modal-check{display:flex;align-items:center;gap:10px;font-size:13px;cursor:pointer}
+.modal-check input{width:16px;height:16px;cursor:pointer;accent-color:var(--accent)}
+.modal-footer{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+.btn-modal-cancel{background:transparent;border:1px solid var(--border2);color:var(--text);border-radius:8px;padding:9px 18px;font-size:13px;cursor:pointer;font-family:'Syne',sans-serif}
+.btn-modal-gen{background:var(--amber);color:#0a0c12;border:none;border-radius:8px;padding:9px 22px;font-size:13px;font-weight:700;cursor:pointer;font-family:'Syne',sans-serif}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">
+    <div class="logo-icon">⚡</div>
+    <div>
+      <div class="logo-title">Dashboard Energético</div>
+      <div class="logo-sub">MAIN · BATTERY · LOAD · intervalos 5 min</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="file-count">Archivos cargados: <span id="fileCountBadge">0</span></div>
+  </div>
+</div>
+
+<div class="upload-section" id="uploadSection">
+  <label for="fileInput" class="drop-zone" id="dropZone">
+    <input type="file" id="fileInput" accept=".csv,.txt,.xlsx,.xls" multiple
+      style="position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:2">
+    <div class="drop-zone-icon">📂</div>
+    <div class="drop-zone-title">Arrastra o haz clic para subir archivos</div>
+    <div class="drop-zone-sub">CSV (.csv) · Excel (.xlsx / .xls) · Múltiples archivos</div>
+    <div class="drop-zone-sub" style="margin-top:6px;font-size:11px;color:var(--faint)">Columnas: Timestamp · MAIN_POWER · BATTERY_POWER · LOAD</div>
+    <div style="margin-top:14px;position:relative;z-index:1;pointer-events:none">
+      <span class="btn-upload">+ Seleccionar archivos</span>
+    </div>
+  </label>
+  <div class="file-list" id="fileList"></div>
+  <div class="upload-actions" id="uploadActions" style="display:none">
+    <button class="btn-analyze" id="btnAnalyze" onclick="analyzeAll()"><span>⚡</span> Analizar datos</button>
+    <button class="btn-clear" onclick="clearAll()">Limpiar todo</button>
+    <span class="upload-hint" id="uploadHint"></span>
+  </div>
+</div>
+
+<!-- PDF Modal -->
+<div class="modal-overlay hidden" id="pdfModal">
+  <div class="modal-box">
+    <div class="modal-title">📄 Generar Reporte PDF</div>
+    <div class="modal-sub">Configura el contenido del análisis exportado</div>
+    <div class="modal-row">
+      <div class="modal-label">Título del reporte</div>
+      <input class="modal-input" id="pdfTitle" value="Análisis Energético" placeholder="Nombre del reporte">
+    </div>
+    <div class="modal-row">
+      <div class="modal-label">Empresa / Instalación</div>
+      <input class="modal-input" id="pdfCompany" placeholder="Ej: Planta Norte · Medidor #3">
+    </div>
+    <div class="modal-row">
+      <div class="modal-label">Responsable / Analista</div>
+      <input class="modal-input" id="pdfAuthor" placeholder="Nombre del analista">
+    </div>
+    <div class="modal-label" style="margin-bottom:8px">Secciones a incluir</div>
+    <div class="modal-checks">
+      <label class="modal-check"><input type="checkbox" id="pdfChkKpi" checked> Indicadores clave (KPIs)</label>
+      <label class="modal-check"><input type="checkbox" id="pdfChkPeak" checked> Demandas máximas</label>
+      <label class="modal-check"><input type="checkbox" id="pdfChkDaily" checked> Tabla de energía diaria</label>
+      <label class="modal-check"><input type="checkbox" id="pdfChkProfile" checked> Perfil horario promedio</label>
+      <label class="modal-check"><input type="checkbox" id="pdfChkAnalysis" checked> Análisis e interpretación</label>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-modal-cancel" onclick="closePdfModal()">Cancelar</button>
+      <button class="btn-modal-gen" onclick="generatePDF()">📄 Generar PDF</button>
+    </div>
+  </div>
+</div>
+
+<div class="dashboard" id="dashboard">
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 0 4px;flex-wrap:wrap;gap:8px">
+    <div class="range-info" id="rangeInfo">— sin datos —</div>
+    <div style="display:flex;gap:8px">
+      <button class="btn-pdf" onclick="openPdfModal()">📄 Exportar PDF</button>
+      <button class="btn-reset" onclick="showUpload()" style="font-size:12px;padding:6px 12px">+ Cargar más archivos</button>
+    </div>
+  </div>
+
+  <div class="controls" style="margin-top:14px">
+    <div class="ctrl-group"><div class="ctrl-label">Desde</div><input type="date" id="dFrom"></div>
+    <div class="ctrl-group"><div class="ctrl-label">Hasta</div><input type="date" id="dTo"></div>
+    <div class="ctrl-group">
+      <div class="ctrl-label">Horario (hh:mm)</div>
+      <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
+        <input type="number" id="hFrom" value="0" min="0" max="23" style="width:52px" title="Hora inicio">
+        <span style="color:var(--muted);font-size:14px;font-weight:700">:</span>
+        <input type="number" id="mFrom" value="0" min="0" max="59" style="width:52px" title="Minuto inicio">
+        <span style="color:var(--muted);font-size:11px;padding:0 4px">→</span>
+        <input type="number" id="hTo" value="23" min="0" max="23" style="width:52px" title="Hora fin">
+        <span style="color:var(--muted);font-size:14px;font-weight:700">:</span>
+        <input type="number" id="mTo" value="59" min="0" max="59" style="width:52px" title="Minuto fin">
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <div class="ctrl-label">Días de semana</div>
+      <div class="tgl">
+        <button class="tgl-b on" id="dwAll" onclick="setDow('all')">Toda la semana</button>
+        <button class="tgl-b" id="dwWd"  onclick="setDow('wd')">Lun–Vie</button>
+        <button class="tgl-b" id="dwWds" onclick="setDow('wds')">Lun–Sáb</button>
+        <button class="tgl-b" id="dwWe"  onclick="setDow('we')">Solo fin de semana</button>
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <div class="ctrl-label">Batería</div>
+      <div class="tgl">
+        <button class="tgl-b on" id="bOn" onclick="setBat(true)">Con batería</button>
+        <button class="tgl-b" id="bOff" onclick="setBat(false)">Sin batería</button>
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <div class="ctrl-label">Variables visibles</div>
+      <div class="var-pills">
+        <button class="vpill load on" id="vLoad" onclick="toggleVar('load')">LOAD</button>
+        <button class="vpill main on" id="vMain" onclick="toggleVar('main')">RED</button>
+        <button class="vpill bat on" id="vBat" onclick="toggleVar('bat')">BATERÍA</button>
+      </div>
+    </div>
+    <button class="btn-apply" onclick="applyFilters()">Aplicar</button>
+    <button class="btn-reset" onclick="resetFilters()">Restablecer</button>
+  </div>
+
+  <div class="peak-banner" id="peakBanner"></div>
+  <div class="kpi-grid" id="kpiGrid"></div>
+
+  <div class="tabs">
+    <button class="tab on" onclick="showTab('ov')">Resumen diario</button>
+    <button class="tab" onclick="showTab('pr')">Perfil horario</button>
+    <button class="tab" onclick="showTab('rk')">Ranking días</button>
+    <button class="tab" onclick="showTab('tl')">Serie temporal</button>
+    <button class="tab" onclick="showTab('cfe')" style="border-color:rgba(248,113,113,.3);color:var(--red)">⚡ Demanda CFE</button>
+  </div>
+
+  <div class="sec on" id="tab-ov">
+    <div class="cc">
+      <div class="ch">
+        <div><div class="ct">Energía diaria (kWh)</div><div class="cd">Consumo por día · Batería negativa = cargando (consumiendo energía de red)</div></div>
+        <div class="cl">
+          <span><span class="ld" style="background:#5b8df6"></span>LOAD</span>
+          <span><span class="ld" style="background:#34d399"></span>RED (MAIN)</span>
+          <span><span class="ld" style="background:#a78bfa"></span>BAT+ descarga</span>
+          <span><span class="ld" style="background:rgba(167,139,250,.4)"></span>BAT− carga</span>
+        </div>
+      </div>
+      <div style="position:relative;width:100%;height:270px"><canvas id="cDaily"></canvas></div>
+    </div>
+    <div class="cg2">
+      <div class="cc">
+        <div class="ch"><div><div class="ct">Por mes (kWh)</div><div class="cd">Energía mensual total</div></div></div>
+        <div style="position:relative;width:100%;height:210px"><canvas id="cMonth"></canvas></div>
+      </div>
+      <div class="cc">
+        <div class="ch"><div><div class="ct">Por día de semana</div><div class="cd">kWh promedio diario</div></div></div>
+        <div style="position:relative;width:100%;height:210px"><canvas id="cDow"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec" id="tab-pr">
+    <div class="cc">
+      <div class="ch">
+        <div>
+          <div class="ct">Perfil horario promedio (kW)</div>
+          <div class="cd">Potencia media por hora · Batería: negativo = cargando, positivo = descargando</div>
+        </div>
+        <div class="cl">
+          <span><span class="ld" style="background:#5b8df6"></span>LOAD</span>
+          <span><span class="ld" style="background:#34d399"></span>RED</span>
+          <span><span class="ld" style="background:#a78bfa"></span>BATERÍA ±</span>
+        </div>
+      </div>
+      <div style="position:relative;width:100%;height:310px"><canvas id="cProf"></canvas></div>
+    </div>
+    <div class="cc"><div class="ct" style="margin-bottom:14px">Insights del perfil</div><div id="profIns"></div></div>
+  </div>
+
+  <div class="sec" id="tab-rk">
+    <div class="cc">
+      <div class="ch">
+        <div><div class="ct">Ranking de días</div><div class="cd">Clic en encabezado para ordenar · Potencias en kW</div></div>
+        <input type="text" id="srch" class="ctrl-sel" placeholder="Buscar fecha o día..." style="width:200px;font-size:12px" oninput="renderTbl()">
+      </div>
+      <div style="overflow-x:auto"><table><thead><tr>
+        <th onclick="sort('i')">#</th>
+        <th onclick="sort('date')">Fecha</th>
+        <th onclick="sort('dow')">Día</th>
+        <th onclick="sort('ls')">LOAD kWh</th>
+        <th onclick="sort('ms')">RED kWh</th>
+        <th onclick="sort('bsPos')" style="color:var(--purple)">BAT Descarga kWh</th>
+        <th onclick="sort('bsNeg')" style="color:var(--pink)">BAT Carga kWh</th>
+        <th onclick="sort('lm')" style="color:var(--teal)">▲ Dem. máx LOAD (kW)</th>
+        <th onclick="sort('mm')">Pico RED (kW)</th>
+        <th onclick="sort('bm')">Pico BAT (kW)</th>
+        <th>Hora pico LOAD</th>
+      </tr></thead><tbody id="tBody"></tbody></table></div>
+    </div>
+  </div>
+
+  <div class="sec" id="tab-tl">
+    <div class="cc">
+      <div class="ch">
+        <div>
+          <div class="ct">Serie temporal (kW)</div>
+          <div class="cd">Potencia instantánea · Batería negativa = cargando, positiva = descargando · La RED sube cuando la batería carga</div>
+        </div>
+        <div class="cl">
+          <span><span class="ld" style="background:#5b8df6"></span>LOAD</span>
+          <span><span class="ld" style="background:#34d399"></span>RED</span>
+          <span><span class="ld" style="background:#a78bfa"></span>BAT ±</span>
+        </div>
+      </div>
+      <div style="position:relative;width:100%;height:340px"><canvas id="cTL"></canvas></div>
+    </div>
+  </div>
+
+  <div class="sec" id="tab-cfe">
+    <div class="cc">
+      <div class="ch">
+        <div>
+          <div class="ct">Análisis de Demanda CFE — Bloques Horarios</div>
+          <div class="cd">Demanda máxima y energía por bloque (Base · Intermedia · Punta) según tarifas CFE México · Verano e Invierno</div>
+        </div>
+      </div>
+      <div id="cfeContent"><div class="nores">Carga un archivo CSV para ver el análisis CFE</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const FACTOR = 5/60; // datos en kW, intervalo 5 min → kWh = kW * (5/60)
+const DOW = ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+const MON = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+
+let allRaw=[],DAYS={},HOURLY={},fileItems=[];
+let fileIdCounter=1;
+let withBat=true,sortKey='lm',sortDir=-1,dowFilter='all';
+let cD,cM,cDw,cP,cT;
+let globalMinDate='',globalMaxDate='';
+let visVars={load:true,main:true,bat:true};
+
+const dropZone=document.getElementById('dropZone');
+const fileInput=document.getElementById('fileInput');
+
+// Drag & drop on the label
+dropZone.addEventListener('dragover',e=>{e.preventDefault();e.stopPropagation();dropZone.classList.add('drag-over');});
+dropZone.addEventListener('dragleave',e=>{e.preventDefault();dropZone.classList.remove('drag-over');});
+dropZone.addEventListener('drop',e=>{
+  e.preventDefault();e.stopPropagation();
+  dropZone.classList.remove('drag-over');
+  handleFiles([...e.dataTransfer.files]);
+});
+// The <label for="fileInput"> handles click natively — no JS needed
+fileInput.addEventListener('change',()=>{
+  if(fileInput.files.length)handleFiles([...fileInput.files]);
+  fileInput.value='';
+});
+
+function isValidFile(f){
+  const n=f.name.toLowerCase();
+  return n.endsWith('.csv')||n.endsWith('.txt')||n.endsWith('.xlsx')||n.endsWith('.xls');
+}
+function isExcel(f){const n=f.name.toLowerCase();return n.endsWith('.xlsx')||n.endsWith('.xls');}
+function handleFiles(files){
+  const valid=files.filter(isValidFile);
+  if(!valid.length){alert('Por favor sube archivos CSV (.csv, .txt) o Excel (.xlsx, .xls)');return;}
+  valid.forEach(addFile);
+  updateActions();
+}
+function addFile(file){
+  if(fileItems.find(fi=>fi.name===file.name))return;
+  const id=fileIdCounter++;
+  fileItems.push({id,file,name:file.name,status:'pending',rows:0});
+  renderFileList();
+}
+function renderFileList(){
+  document.getElementById('fileList').innerHTML=fileItems.map(fi=>{
+    let meta='';
+    if(fi.status==='ok') meta=fi.rows.toLocaleString()+' registros'+(fi.skipped?` · ${fi.skipped} omitidos`:'');
+    else if(fi.status==='loading') meta='Procesando...';
+    else if(fi.status==='error') meta=fi.errMsg||'Error al leer';
+    else meta='Pendiente';
+    return `
+    <div class="file-item">
+      <div class="file-item-icon">📄</div>
+      <div class="file-item-info">
+        <div class="file-item-name">${fi.name}</div>
+        <div class="file-item-meta" style="${fi.status==='error'?'color:var(--red)':''}">${meta}</div>
+        ${fi.status==='ok'?'<div class="progress-bar"><div class="progress-fill" style="width:100%;background:var(--green)"></div></div>':''}
+      </div>
+      <div class="file-item-status ${fi.status==='ok'?'ok':fi.status==='error'?'err':fi.status==='loading'?'loading':''}">
+        ${fi.status==='ok'?'✓ OK':fi.status==='error'?'✗ Error':fi.status==='loading'?'<span class="spinner"></span>':'—'}
+      </div>
+      <button class="btn-remove" onclick="removeFile(${fi.id})">×</button>
+    </div>`;
+  }).join('');
+  document.getElementById('fileCountBadge').textContent=fileItems.filter(f=>f.status==='ok').length;
+  updateActions();
+}
+function removeFile(id){fileItems=fileItems.filter(fi=>fi.id!=id);renderFileList();updateActions();}
+function clearAll(){fileItems=[];allRaw=[];renderFileList();updateActions();document.getElementById('dashboard').classList.remove('visible');document.getElementById('uploadSection').style.display='';}
+function updateActions(){
+  const actions=document.getElementById('uploadActions');
+  if(fileItems.length===0){actions.style.display='none';return;}
+  actions.style.display='flex';
+  const ok=fileItems.filter(f=>f.status==='ok').length;
+  document.getElementById('uploadHint').textContent=`${fileItems.length} archivo(s) · ${ok} listo(s)`;
+  document.getElementById('btnAnalyze').disabled=fileItems.length===0;
+}
+function showUpload(){document.getElementById('uploadSection').style.display='';}
+
+function toggleVar(v){
+  visVars[v]=!visVars[v];
+  const ids={load:'vLoad',main:'vMain',bat:'vBat'};
+  document.getElementById(ids[v]).classList.toggle('on',visVars[v]);
+  const days=gdays();
+  renderDaily(days);renderMonth(days);renderDow(days);
+  const at=document.querySelector('.tab.on');
+  if(at&&at.textContent.includes('Perfil'))renderProf();
+  if(at&&at.textContent.includes('Serie'))renderTL();
+}
+
+// ── Parsers ────────────────────────────────────────────────────────────────
+// Shared column finder - works on header array (uppercase, trimmed)
+function findColIndices(header){
+  // header = array of strings already uppercased & trimmed
+  const tsIdx    = header.findIndex(h=>h==='TIMESTAMP'||h.includes('TIMESTAMP')||h.includes('FECHA')||h==='DATE'||h==='TIME');
+  const mainIdx  = header.findIndex(h=>h==='MAIN_POWER'||h.includes('MAIN')||h.includes('GRID'));
+  const batIdx   = header.findIndex(h=>h==='BATTERY_POWER'||h.includes('BATTERY')||h.includes('BAT'));
+  const loadIdx  = header.findIndex(h=>h==='LOAD'||(h.includes('LOAD')&&!h.includes('BATTERY')));
+  return{tsIdx,mainIdx,batIdx,loadIdx};
+}
+
+function getTzOffset(){ return 0; }
+function onTzChange(){ applyFilters(); }
+
+function buildRow(ts,m,b,l){
+  let dt;
+  if(ts instanceof Date) dt=ts;
+  else if(typeof ts==='number') dt=new Date(Math.round((ts-25569)*86400*1000));
+  else dt=new Date(String(ts).trim());
+  if(isNaN(dt))return null;
+  const mv=parseFloat(String(m).replace(',','.'));
+  const bv=parseFloat(String(b).replace(',','.'));
+  const lv=parseFloat(String(l).replace(',','.'));
+  if(isNaN(mv)||isNaN(bv)||isNaN(lv))return null;
+
+  // MAIN real = LOAD - BATTERY (física del sistema)
+  const mReal = lv - bv;
+
+  return{utcMs:dt.getTime(), ts:dt.toISOString().slice(0,16), m:mReal, b:bv, l:lv};
+}
+
+// Derive local date/hour/min from a row using the current tz offset
+function localizeRow(r, tzOff){
+  const localMs = r.utcMs + tzOff * 3600000;
+  const ld = new Date(localMs);
+  return {
+    ...r,
+    date: ld.toISOString().slice(0,10),
+    hour: ld.getUTCHours(),
+    min:  ld.getUTCMinutes(),
+    localMs
+  };
+}
+
+function parseCSV(text){
+  const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(l=>l.trim());
+  if(lines.length<2)return{rows:null,err:'Archivo vacío'};
+
+  // Auto-detect separator
+  const sep=(lines[0].match(/;/g)||[]).length>(lines[0].match(/,/g)||[]).length?';':',';
+
+  // Parse header - strip quotes and trim
+  const header=lines[0].split(sep).map(h=>h.replace(/"/g,'').trim().toUpperCase());
+  const{tsIdx,mainIdx,batIdx,loadIdx}=findColIndices(header);
+
+  if(tsIdx<0)  return{rows:null,err:`Sin columna Timestamp. Columnas: ${header.join(' | ')}`};
+  if(mainIdx<0) return{rows:null,err:`Sin columna MAIN_POWER. Columnas: ${header.join(' | ')}`};
+  if(batIdx<0)  return{rows:null,err:`Sin columna BATTERY_POWER. Columnas: ${header.join(' | ')}`};
+  if(loadIdx<0) return{rows:null,err:`Sin columna LOAD. Columnas: ${header.join(' | ')}`};
+
+  const rows=[];let skipped=0;
+  for(let i=1;i<lines.length;i++){
+    // Split respecting quotes
+    const cols=lines[i].split(sep);
+    const r=buildRow(
+      cols[tsIdx]?.replace(/"/g,'').trim(),
+      cols[mainIdx]?.replace(/"/g,'').trim(),
+      cols[batIdx]?.replace(/"/g,'').trim(),
+      cols[loadIdx]?.replace(/"/g,'').trim()
+    );
+    if(r)rows.push(r); else skipped++;
+  }
+  if(!rows.length)return{rows:null,err:`0 filas válidas (${skipped} omitidas)`};
+  return{rows,skipped};
+}
+
+function parseExcel(buffer){
+  try{
+    const wb=XLSX.read(buffer,{type:'array',cellDates:true});
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    // Use sheet_to_json with header:1 to get array of arrays (avoids duplicate key collapse)
+    const raw=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});
+    if(raw.length<2)return{rows:null,err:'Excel vacío'};
+    const header=raw[0].map(h=>String(h).trim().toUpperCase());
+    const{tsIdx,mainIdx,batIdx,loadIdx}=findColIndices(header);
+    if(tsIdx<0)  return{rows:null,err:`Sin columna Timestamp. Columnas: ${header.join(' | ')}`};
+    if(mainIdx<0) return{rows:null,err:`Sin columna MAIN_POWER. Columnas: ${header.join(' | ')}`};
+    if(batIdx<0)  return{rows:null,err:`Sin columna BATTERY_POWER. Columnas: ${header.join(' | ')}`};
+    if(loadIdx<0) return{rows:null,err:`Sin columna LOAD. Columnas: ${header.join(' | ')}`};
+    const rows=[];let skipped=0;
+    for(let i=1;i<raw.length;i++){
+      const c=raw[i];
+      if(!c||!c.length)continue;
+      const r=buildRow(c[tsIdx],c[mainIdx],c[batIdx],c[loadIdx]);
+      if(r)rows.push(r); else skipped++;
+    }
+    if(!rows.length)return{rows:null,err:`0 filas válidas (${skipped} omitidas)`};
+    return{rows,skipped};
+  }catch(e){return{rows:null,err:'Error leyendo Excel: '+e.message};}
+}
+
+async function readFile(fi){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    if(isExcel(fi.file)){
+      reader.onload=e=>resolve({type:'excel',data:new Uint8Array(e.target.result)});
+      reader.onerror=()=>reject(new Error('Error leyendo archivo'));
+      reader.readAsArrayBuffer(fi.file);
+    }else{
+      reader.onload=e=>resolve({type:'csv',data:e.target.result});
+      reader.onerror=()=>reject(new Error('Error leyendo archivo'));
+      reader.readAsText(fi.file,'UTF-8');
+    }
+  });
+}
+
+async function analyzeAll(){
+  const pending=fileItems.filter(f=>f.status!=='ok');
+  if(!pending.length&&allRaw.length){buildDashboard();return;}
+  document.getElementById('btnAnalyze').disabled=true;
+  for(const fi of fileItems){
+    if(fi.status==='ok')continue;
+    fi.status='loading';fi.errMsg='';renderFileList();
+    await new Promise(r=>setTimeout(r,10));
+    try{
+      const{type,data}=await readFile(fi);
+      const{rows,err,skipped}=type==='excel'?parseExcel(data):parseCSV(data);
+      if(!rows){
+        fi.status='error';
+        fi.errMsg=err||'Formato inválido';
+        fi.rows=0;
+      } else {
+        fi.status='ok';
+        fi.rows=rows.length;
+        fi._rows=rows;
+        fi.skipped=skipped||0;
+      }
+    }catch(e){fi.status='error';fi.errMsg=String(e);}
+    renderFileList();
+    await new Promise(r=>setTimeout(r,20));
+  }
+  const tsSet=new Set(allRaw.map(r=>r.ts));
+  for(const fi of fileItems){
+    if(fi.status==='ok'&&fi._rows){
+      for(const r of fi._rows){if(!tsSet.has(r.ts)){allRaw.push(r);tsSet.add(r.ts);}}
+    }
+  }
+  allRaw.sort((a,b)=>a.ts>b.ts?1:-1);
+  if(!allRaw.length){
+    document.getElementById('uploadHint').textContent='⚠ No se pudieron leer datos válidos. Revisa el formato.';
+    document.getElementById('btnAnalyze').disabled=false;
+    return;
+  }
+  buildDashboard();
+}
+
+function aggregate(rows){
+  const tzOff = getTzOffset();
+  const days={},hourAcc={};
+  for(const r of rows){
+    const lr = localizeRow(r, tzOff);
+    const d=lr.date, h=lr.hour;
+    // Respect withBat toggle: if false, treat battery as zero
+    const rb = withBat ? r.b : 0;
+    if(!days[d])days[d]={ms:0,bsPos:0,bsNeg:0,ls:0,mm:0,bm:0,lm:0,mmt:'',bmt:'',lmt:'',n:0};
+    const day=days[d];
+    day.ms+=r.m*FACTOR;
+    day.ls+=r.l*FACTOR;
+    if(rb>0)day.bsPos+=rb*FACTOR;
+    else if(rb<0)day.bsNeg+=Math.abs(rb)*FACTOR;
+    day.n++;
+    const lts=lr.date+' '+String(lr.hour).padStart(2,'0')+':'+String(lr.min).padStart(2,'0');
+    if(r.l>day.lm){day.lm=r.l;day.lmt=lts;}
+    if(r.m>day.mm){day.mm=r.m;day.mmt=lts;}
+    if(Math.abs(rb)>day.bm){day.bm=Math.abs(rb);day.bmt=lts;}
+    if(!hourAcc[h])hourAcc[h]={m:0,b:0,l:0,n:0};
+    hourAcc[h].m+=r.m;hourAcc[h].b+=rb;hourAcc[h].l+=r.l;hourAcc[h].n++;
+  }
+  for(const[d,v]of Object.entries(days)){
+    days[d].ms=+v.ms.toFixed(3);days[d].bsPos=+v.bsPos.toFixed(3);
+    days[d].bsNeg=+v.bsNeg.toFixed(3);days[d].ls=+v.ls.toFixed(3);
+    days[d].bs=+(v.bsPos+v.bsNeg).toFixed(3);
+  }
+  const hourly={};
+  for(const[h,v]of Object.entries(hourAcc)){
+    hourly[h]={m:Math.round(v.m/v.n),b:Math.round(v.b/v.n),l:Math.round(v.l/v.n)};
+  }
+  return{days,hourly};
+}
+
+function buildDashboard(){
+  // Initial aggregation to find date range (applyFilters will re-aggregate with tz)
+  const tzOff = getTzOffset();
+  const localDates = allRaw.map(r => localizeRow(r, tzOff).date).sort();
+  globalMinDate = localDates[0];
+  globalMaxDate = localDates[localDates.length-1];
+  document.getElementById('dFrom').value=globalMinDate;
+  document.getElementById('dTo').value=globalMaxDate;
+  document.getElementById('hFrom').value=0;
+  document.getElementById('mFrom').value=0;
+  document.getElementById('hTo').value=23;
+  document.getElementById('mTo').value=59;
+  document.getElementById('rangeInfo').innerHTML=`<span style="color:var(--green)">●</span> ${allRaw.length.toLocaleString()} registros · ${globalMinDate} → ${globalMaxDate} (hora local UTC${tzOff>=0?'+':''}${tzOff})`;
+  document.getElementById('uploadSection').style.display='none';
+  document.getElementById('dashboard').classList.add('visible');
+  onTzChange(); // show hint with sample timestamp
+  applyFilters();
+}
+
+function setBat(v,skipApply){withBat=v;document.getElementById('bOn').classList.toggle('on',v);document.getElementById('bOff').classList.toggle('on',!v);if(!skipApply)applyFilters();}
+
+// dow filter: 'all' | 'wd' (lun-vie) | 'wds' (lun-sab) | 'we' (sab-dom)
+function setDow(mode, skipApply){
+  dowFilter=mode;
+  ['all','wd','wds','we'].forEach(m=>{
+    document.getElementById('dw'+m.charAt(0).toUpperCase()+m.slice(1))?.classList.toggle('on', m===mode);
+  });
+  if(!skipApply) applyFilters();
+}
+
+// Returns true if a date string passes the current DOW filter
+// UTC day: 0=Sun,1=Mon,...,6=Sat
+function dowOk(dateStr){
+  if(dowFilter==='all') return true;
+  const wd = new Date(dateStr+'T12:00:00Z').getUTCDay(); // 0=Sun,6=Sat
+  if(dowFilter==='wd')  return wd>=1 && wd<=5;          // Mon–Fri
+  if(dowFilter==='wds') return wd>=1 && wd<=6;          // Mon–Sat
+  if(dowFilter==='we')  return wd===0 || wd===6;        // Sat+Sun
+  return true;
+}
+
+function gf(){
+  const hf=+document.getElementById('hFrom').value||0;
+  const mf=+document.getElementById('mFrom').value||0;
+  const ht=+document.getElementById('hTo').value||23;
+  const mt=+document.getElementById('mTo').value||59;
+  return{from:document.getElementById('dFrom').value,to:document.getElementById('dTo').value,hf,mf,ht,mt,
+    minfrom:hf*60+mf, minto:ht*60+mt};
+}
+function gdays(){
+  const f=gf(),r={};
+  for(const[d,v]of Object.entries(DAYS)){
+    if(d>=f.from&&d<=f.to && dowOk(d)){
+      r[d]=withBat?v:{...v,bsPos:0,bsNeg:0,bs:0,bm:0};
+    }
+  }
+  return r;
+}
+function grow(){
+  const f=gf(), tzOff=getTzOffset();
+  return allRaw.filter(r=>{
+    const lr=localizeRow(r, tzOff);
+    if(lr.date<f.from||lr.date>f.to) return false;
+    if(!dowOk(lr.date)) return false;
+    const rm=lr.hour*60+lr.min;
+    return rm>=f.minfrom&&rm<=f.minto;
+  });
+}
+function growDate(){
+  const f=gf(), tzOff=getTzOffset();
+  return allRaw.filter(r=>{
+    const lr=localizeRow(r, tzOff);
+    return lr.date>=f.from&&lr.date<=f.to && dowOk(lr.date);
+  });
+}
+function dow(d){const dt=new Date(d+'T12:00:00Z');return dt.getUTCDay()===0?6:dt.getUTCDay()-1;}
+function fmtTs(ts){return ts?ts.replace('T',' '):'';}
+
+// ── CFE Tarifa HM / PDBT - México ────────────────────────────────────────────
+// Periodo: Verano = abril(4)–octubre(10), Invierno = noviembre(11)–marzo(3)
+// Horarios en hora local (se asume que el timestamp ya viene en hora local del archivo)
+// Bloques: Base, Intermedia, Punta
+// ── Horarios CFE Tarifa GDMTH (GDMTO/HM) ─────────────────────────────────
+// Fuente: DOF / CFE tarifas vigentes
+// Período Verano: 1 Abr – 31 Oct  |  Período Invierno: 1 Nov – 31 Mar
+const CFE_SCHEDULE = {
+  verano: {
+    // Lunes–Viernes: Base 00–06 y 22–24, Intermedia 06–20, Punta 20–22
+    weekday: [
+      [0,  6,  'base'],
+      [6,  20, 'intermedia'],
+      [20, 22, 'punta'],
+      [22, 24, 'base'],
+    ],
+    // Sábado: Base 00–07 y 22–24, Intermedia 07–20, Punta 20–22
+    saturday: [
+      [0,  7,  'base'],
+      [7,  20, 'intermedia'],
+      [20, 22, 'punta'],
+      [22, 24, 'base'],
+    ],
+    // Domingo y festivos: todo base
+    sunday: [
+      [0,  24, 'base'],
+    ]
+  },
+  invierno: {
+    // Lunes–Viernes: Base 00–06 y 22–24, Intermedia 06–18, Punta 18–22
+    weekday: [
+      [0,  6,  'base'],
+      [6,  18, 'intermedia'],
+      [18, 22, 'punta'],
+      [22, 24, 'base'],
+    ],
+    // Sábado: Base 00–07 y 22–24, Intermedia 07–18, Punta 18–22
+    saturday: [
+      [0,  7,  'base'],
+      [7,  18, 'intermedia'],
+      [18, 22, 'punta'],
+      [22, 24, 'base'],
+    ],
+    // Domingo y festivos: todo base
+    sunday: [
+      [0,  24, 'base'],
+    ]
+  }
+};
+
+function cfePeriodo(dateStr) {
+  const mo = +dateStr.slice(5,7); // 1-12
+  return (mo >= 4 && mo <= 10) ? 'verano' : 'invierno';
+}
+
+function cfeBloque(dateStr, hour) {
+  const periodo = cfePeriodo(dateStr);
+  const sched = CFE_SCHEDULE[periodo];
+  // día de semana: 0=dom,1=lun,...,6=sab
+  const dt = new Date(dateStr + 'T12:00:00Z');
+  const wd = dt.getUTCDay(); // 0=Sun
+  let slots;
+  if (wd === 0) slots = sched.sunday;
+  else if (wd === 6) slots = sched.saturday;
+  else slots = sched.weekday;
+  for (const [s, e, b] of slots) {
+    if (hour >= s && hour < e) return b;
+  }
+  return 'base';
+}
+
+// ── Agrega datos CFE por bloque horario ──────────────────────────────────
+// Trackea DOS snapshots por bloque:
+//   1. mmSnapshot: instante del pico de MAIN (lo que CFE factura)
+//      → guarda qué descargaba la bat en ESE mismo instante
+//   2. demRealPeak: instante del mayor (MAIN + bat_dsc)
+//      → la mayor demanda que el sitio puso en la red sin contar batería
+// También guarda el mayor pico de descarga de bat en el bloque.
+function aggregateCFE(rows) {
+  const tzOff = getTzOffset();
+  const mkBlk = () => ({
+    // ── Pico de MAIN global (lo que CFE cobra) ──
+    mm:0, mmt:'', batEnMm:0,
+    // ── Durante descarga de bat: pico de demanda real del sitio ──
+    // = MAIN + BAT_dsc en intervalos donde bat descarga
+    demRealDsc:0, demRealDscTs:'',  // pico de (MAIN+BAT) cuando bat>0
+    mmDuranteDsc:0,                  // MAIN en ese instante (ya reducido por bat)
+    batDuranteDsc:0,                 // BAT en ese instante
+    // ── Pico de BAT en el bloque ──
+    batPicoMax:0, batPicoTs:'',
+    // ── Pico LOAD ──
+    lm:0, lmt:'',
+    // ── Energías ──
+    ls:0, ms:0, bsPos:0, bsNeg:0, n:0
+  });
+  const result = {
+    verano:   { base:mkBlk(), intermedia:mkBlk(), punta:mkBlk() },
+    invierno: { base:mkBlk(), intermedia:mkBlk(), punta:mkBlk() }
+  };
+  const monthly = {};
+
+  for (const r of rows) {
+    const lr      = localizeRow(r, tzOff);
+    const periodo = cfePeriodo(lr.date);
+    const bloque  = cfeBloque(lr.date, lr.hour);
+    const blk     = result[periodo][bloque];
+    const lts     = lr.date + ' ' + String(lr.hour).padStart(2,'0') + ':' + String(lr.min).padStart(2,'0');
+
+    const batDsc = withBat ? (r.b > 0 ? r.b : 0) : 0;
+    const dr     = r.m + batDsc;  // demanda real del sitio
+
+    // 1. Pico de MAIN global (CFE lo registra, incluye momentos sin bat)
+    if (r.m > blk.mm) {
+      blk.mm = r.m; blk.mmt = lts; blk.batEnMm = batDsc;
+    }
+
+    // 2. Durante intervalos donde bat descarga: pico de demanda real
+    if (batDsc > 0 && dr > blk.demRealDsc) {
+      blk.demRealDsc    = dr;
+      blk.demRealDscTs  = lts;
+      blk.mmDuranteDsc  = r.m;   // MAIN medido mientras bat descarga
+      blk.batDuranteDsc = batDsc; // BAT en ese instante
+    }
+
+    // 3. Pico de BAT
+    if (batDsc > blk.batPicoMax) { blk.batPicoMax = batDsc; blk.batPicoTs = lts; }
+    // 4. Pico LOAD
+    if (r.l > blk.lm) { blk.lm = r.l; blk.lmt = lts; }
+
+    blk.ls += r.l * FACTOR;
+    blk.ms += r.m * FACTOR;
+    if (batDsc > 0) blk.bsPos += batDsc * FACTOR;
+    else if (withBat && r.b < 0) blk.bsNeg += Math.abs(r.b) * FACTOR;
+    blk.n++;
+
+    // Por mes
+    const mk = lr.date.slice(0,7) + '-' + periodo + '-' + bloque;
+    if (!monthly[mk]) monthly[mk] = { ...mkBlk(), mes:lr.date.slice(0,7), periodo, bloque };
+    const mb = monthly[mk];
+    if (r.m > mb.mm) { mb.mm = r.m; mb.mmt = lts; mb.batEnMm = batDsc; }
+    if (batDsc > 0 && dr > mb.demRealDsc) {
+      mb.demRealDsc = dr; mb.demRealDscTs = lts;
+      mb.mmDuranteDsc = r.m; mb.batDuranteDsc = batDsc;
+    }
+    if (batDsc > mb.batPicoMax) { mb.batPicoMax = batDsc; mb.batPicoTs = lts; }
+    if (r.l > mb.lm) { mb.lm = r.l; mb.lmt = lts; }
+    mb.ls += r.l * FACTOR;
+    mb.ms += r.m * FACTOR;
+    if (batDsc > 0) mb.bsPos += batDsc * FACTOR;
+    else if (withBat && r.b < 0) mb.bsNeg += Math.abs(r.b) * FACTOR;
+    mb.n++;
+  }
+
+  const finalize = obj => {
+    obj.ls = +obj.ls.toFixed(2); obj.ms = +obj.ms.toFixed(2);
+    obj.bsPos = +obj.bsPos.toFixed(2); obj.bsNeg = +obj.bsNeg.toFixed(2);
+    obj.mm = +obj.mm.toFixed(2); obj.batEnMm = +obj.batEnMm.toFixed(2);
+    obj.batPicoMax = +obj.batPicoMax.toFixed(2);
+    obj.demRealDsc = +( obj.demRealDsc||0).toFixed(2);
+    obj.mmDuranteDsc = +(obj.mmDuranteDsc||0).toFixed(2);
+    obj.batDuranteDsc = +(obj.batDuranteDsc||0).toFixed(2);
+    // Demanda que CFE hubiera registrado sin batería (en el pico de descarga)
+    obj.mmEstSinBat = obj.demRealDsc;   // = mmDuranteDsc + batDuranteDsc
+    obj.reduccion   = obj.batDuranteDsc; // kW que la bat aportó en su pico de descarga
+  };
+
+  for (const p of ['verano','invierno'])
+    for (const b of ['base','intermedia','punta'])
+      finalize(result[p][b]);
+  for (const k of Object.keys(monthly))
+    finalize(monthly[k]);
+
+  return { result, monthly };
+}
+
+let CFE_DATA = null;
+
+function resetFilters(){
+  document.getElementById('dFrom').value=globalMinDate;
+  document.getElementById('dTo').value=globalMaxDate;
+  document.getElementById('hFrom').value=0;
+  document.getElementById('mFrom').value=0;
+  document.getElementById('hTo').value=23;
+  document.getElementById('mTo').value=59;
+  setBat(true, true); // true = don't trigger applyFilters yet
+  setDow('all', true);
+  visVars={load:true,main:true,bat:true};
+  ['vLoad','vMain','vBat'].forEach(id=>document.getElementById(id).classList.add('on'));
+  applyFilters();
+}
+
+function applyFilters(){
+  // Re-aggregate with current tz offset so dates/hours are always correct
+  const {days, hourly} = aggregate(allRaw);
+  DAYS = days; HOURLY = hourly;
+  // Update date range in case tz shift changed the min/max dates
+  const dates = Object.keys(DAYS).sort();
+  if(!globalMinDate || dates[0] < globalMinDate) globalMinDate = dates[0];
+  if(!globalMaxDate || dates[dates.length-1] > globalMaxDate) globalMaxDate = dates[dates.length-1];
+
+  const tzOff = getTzOffset();
+  document.getElementById('rangeInfo').innerHTML=`<span style="color:var(--green)">●</span> ${allRaw.length.toLocaleString()} registros · ${globalMinDate} → ${globalMaxDate}`;
+
+  const filteredRows = growDate();
+  CFE_DATA = filteredRows.length ? aggregateCFE(filteredRows) : null;
+
+  const daysFilt = gdays();
+  renderPeak(daysFilt); renderKPI(daysFilt); renderDaily(daysFilt); renderMonth(daysFilt); renderDow(daysFilt);
+  const at=document.querySelector('.tab.on');
+  if(at&&at.textContent.includes('Perfil')){renderProf();renderProfIns();}
+  if(at&&at.textContent.includes('Ranking'))renderTbl();
+  if(at&&at.textContent.includes('Serie'))renderTL();
+  if(at&&at.textContent.includes('CFE'))renderCFE();
+}
+
+const SC={
+  responsive:true,maintainAspectRatio:false,
+  plugins:{legend:{display:false}},
+  scales:{
+    x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#6b7394',font:{size:11,family:'JetBrains Mono'}}},
+    y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#6b7394',font:{size:11,family:'JetBrains Mono'}}}
+  }
+};
+function dc(c){if(c)c.destroy();return null;}
+
+function renderPeak(days){
+  const e=Object.entries(days);
+  if(!e.length){document.getElementById('peakBanner').innerHTML='';return;}
+  let xL=0,xM=0,xLt='',xMt='';
+  for(const[,v]of e){
+    if(v.lm>xL){xL=v.lm;xLt=v.lmt;}
+    if(v.mm>xM){xM=v.mm;xMt=v.mmt;}
+  }
+
+  // ── Tarjetas globales (LOAD y MAIN total) ──
+  let html=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;width:100%">`;
+
+  // Tarjeta LOAD global
+  html+=`
+  <div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:14px">
+    <div style="font-size:9px;text-transform:uppercase;letter-spacing:.07em;color:var(--teal);font-weight:600;font-family:'JetBrains Mono',monospace;margin-bottom:8px">● DEMANDA MÁXIMA LOAD</div>
+    <div style="font-size:28px;font-weight:700;font-family:'JetBrains Mono',monospace;line-height:1">${xL.toFixed(1)}<span style="font-size:13px;color:var(--muted);margin-left:4px">kW</span></div>
+    <div style="font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-top:5px">${xLt}</div>
+  </div>`;
+
+  // Tarjeta MAIN global
+  html+=`
+  <div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:14px">
+    <div style="font-size:9px;text-transform:uppercase;letter-spacing:.07em;color:var(--teal);font-weight:600;font-family:'JetBrains Mono',monospace;margin-bottom:8px">● DEMANDA MÁXIMA RED (MAIN)</div>
+    <div style="font-size:28px;font-weight:700;font-family:'JetBrains Mono',monospace;line-height:1">${xM.toFixed(1)}<span style="font-size:13px;color:var(--muted);margin-left:4px">kW</span></div>
+    <div style="font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-top:5px">${xMt}</div>
+  </div>`;
+
+  // ── Tarjetas CFE con snapshot completo ──
+  if(CFE_DATA){
+    const{result}=CFE_DATA;
+    const bloques=[
+      {key:'base',      label:'BASE',      icon:'🟢', color:'#34d399', bg:'rgba(52,211,153,',  dV:result.verano.base,      dI:result.invierno.base},
+      {key:'intermedia',label:'INTERMEDIA',icon:'🟡', color:'#fbbf24', bg:'rgba(251,191,36,',  dV:result.verano.intermedia, dI:result.invierno.intermedia},
+      {key:'punta',     label:'PUNTA',     icon:'🔴', color:'#f87171', bg:'rgba(248,113,113,', dV:result.verano.punta,      dI:result.invierno.punta},
+    ];
+
+    for(const {label,icon,color,bg,key,dV,dI} of bloques){
+      // Render one card per period that has data
+      const periodos = [];
+      if(dV.n) periodos.push({d:dV, periodoLabel:'☀️ Verano', periodo:'verano'});
+      if(dI.n) periodos.push({d:dI, periodoLabel:'❄️ Invierno', periodo:'invierno'});
+      if(!periodos.length) continue;
+
+      for(const {d, periodoLabel, periodo} of periodos){
+        const batEnBloque = d.batDuranteDsc > 0;
+        const pct = d.mmEstSinBat > 0 ? (d.reduccion / d.mmEstSinBat * 100) : 0;
+        // Show period label only if both periods exist in data
+        const showPeriodo = periodos.length > 1 || (result.verano[key].n > 0 && result.invierno[key].n > 0);
+
+        html+=`
+        <div style="background:var(--bg3);border:1px solid ${color}44;border-radius:10px;padding:14px;border-top:2px solid ${color}">
+
+          <!-- Header -->
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:${showPeriodo?'4px':'10px'}">
+            <div style="font-size:9px;text-transform:uppercase;letter-spacing:.07em;color:${color};font-weight:700;font-family:'JetBrains Mono',monospace">${icon} ${label} <span style="color:var(--muted);font-weight:400">(CFE factura)</span></div>
+            <div style="font-size:9px;font-family:'JetBrains Mono',monospace;padding:2px 7px;border-radius:99px;${
+              batEnBloque ? 'background:rgba(167,139,250,.15);border:1px solid rgba(167,139,250,.4);color:#a78bfa'
+                          : 'background:var(--bg2);border:1px solid var(--border);color:var(--muted)'}">
+              ${batEnBloque ? '⚡ BAT descargó' : '○ sin BAT'}
+            </div>
+          </div>
+          ${showPeriodo ? `<div style="font-size:9px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-bottom:8px">${periodoLabel}</div>` : ''}
+
+          <!-- SECCIÓN 1: Pico de MAIN global (lo que CFE cobra) -->
+          <div style="background:var(--bg2);border-radius:8px;padding:10px;margin-bottom:8px">
+            <div style="font-size:8px;color:${color};font-family:'JetBrains Mono',monospace;margin-bottom:4px;text-transform:uppercase;letter-spacing:.05em">
+              Pico MAIN registrado por CFE
+            </div>
+            <div style="display:flex;align-items:baseline;gap:6px">
+              <span style="font-size:26px;font-weight:700;font-family:'JetBrains Mono',monospace;color:${color}">${d.mm.toFixed(1)}</span>
+              <span style="font-size:12px;color:var(--muted)">kW</span>
+            </div>
+            <div style="font-size:9px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-top:3px">${d.mmt}</div>
+          </div>
+
+          <!-- SECCIÓN 2: Durante la descarga — la reducción real -->
+          ${batEnBloque ? `
+          <div style="background:rgba(167,139,250,.08);border:1px solid rgba(167,139,250,.3);border-radius:8px;padding:10px">
+            <div style="font-size:8px;color:#a78bfa;font-family:'JetBrains Mono',monospace;margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em;font-weight:700">
+              ⚡ Snapshot en descarga de batería
+            </div>
+            <div style="display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:4px;align-items:center;text-align:center;margin-bottom:8px">
+              <div style="background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.3);border-radius:6px;padding:6px">
+                <div style="font-size:7px;color:var(--green);font-family:'JetBrains Mono',monospace;margin-bottom:2px">MAIN medido</div>
+                <div style="font-size:15px;font-weight:700;color:var(--green);font-family:'JetBrains Mono',monospace">${d.mmDuranteDsc.toFixed(1)}</div>
+                <div style="font-size:7px;color:var(--muted)">kW (CFE ve)</div>
+              </div>
+              <div style="font-size:14px;color:var(--purple);font-weight:700;padding:0 2px">+</div>
+              <div style="background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.35);border-radius:6px;padding:6px">
+                <div style="font-size:7px;color:#a78bfa;font-family:'JetBrains Mono',monospace;margin-bottom:2px">BAT descarga</div>
+                <div style="font-size:15px;font-weight:700;color:#a78bfa;font-family:'JetBrains Mono',monospace">${d.batDuranteDsc.toFixed(1)}</div>
+                <div style="font-size:7px;color:var(--muted)">kW</div>
+              </div>
+              <div style="font-size:14px;color:var(--muted);font-weight:700;padding:0 2px">=</div>
+              <div style="background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);border-radius:6px;padding:6px">
+                <div style="font-size:7px;color:var(--red);font-family:'JetBrains Mono',monospace;margin-bottom:2px">Sin bat sería</div>
+                <div style="font-size:15px;font-weight:700;color:var(--red);font-family:'JetBrains Mono',monospace">${d.mmEstSinBat.toFixed(1)}</div>
+                <div style="font-size:7px;color:var(--muted)">kW</div>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-bottom:3px">
+              <span>Reducción de demanda</span>
+              <span style="color:#a78bfa;font-weight:700">▼${d.reduccion.toFixed(1)} kW · ${pct.toFixed(1)}%</span>
+            </div>
+            <div style="height:5px;background:var(--bg2);border-radius:3px;overflow:hidden;margin-bottom:4px">
+              <div style="height:100%;width:${Math.min(100,pct).toFixed(1)}%;background:#a78bfa;border-radius:3px"></div>
+            </div>
+            <div style="font-size:8px;color:var(--muted);font-family:'JetBrains Mono',monospace">${d.demRealDscTs}</div>
+          </div>` : `
+          <div style="background:var(--bg2);border:1px dashed var(--border);border-radius:8px;padding:10px;text-align:center">
+            <div style="font-size:9px;color:var(--muted);font-family:'JetBrains Mono',monospace">Batería no descargó en este bloque</div>
+          </div>`}
+        </div>`;
+      }
+    }
+  }
+
+  html+=`</div>`;
+  document.getElementById('peakBanner').innerHTML=html;
+}
+
+function renderKPI(days){
+  const e=Object.entries(days);
+  if(!e.length){document.getElementById('kpiGrid').innerHTML='<div class="nores">Sin datos para el período</div>';return;}
+  let tL=0,tM=0,tBPos=0,tBNeg=0;
+  for(const[,v]of e){tL+=v.ls;tM+=v.ms;tBPos+=v.bsPos;tBNeg+=v.bsNeg;}
+  const topD=e.sort((a,b)=>b[1].ls-a[1].ls)[0];
+  const bPct=tL>0?(tBPos/tL*100):0;
+  const autosuf=tL>0?((1-tM/tL)*100):0;
+  document.getElementById('kpiGrid').innerHTML=`
+    <div class="kpi bl"><div class="kpi-lbl">Consumo total LOAD</div><div class="kpi-val">${tL.toFixed(1)}<span class="kpi-unit">kWh</span></div><div class="kpi-sub">${e.length} días · ${(tL/e.length).toFixed(2)} kWh/día</div></div>
+    <div class="kpi gr"><div class="kpi-lbl">Energía de red (MAIN)</div><div class="kpi-val">${tM.toFixed(1)}<span class="kpi-unit">kWh</span></div><div class="kpi-sub">Prom. ${(tM/e.length).toFixed(2)} kWh/día</div></div>
+    <div class="kpi pu"><div class="kpi-lbl">Batería descarga (exportada)</div><div class="kpi-val">${tBPos.toFixed(1)}<span class="kpi-unit">kWh</span></div><div class="kpi-sub">Aporte ${bPct.toFixed(1)}% al LOAD</div></div>
+    <div class="kpi pk"><div class="kpi-lbl">Batería carga (absorbida red)</div><div class="kpi-val">${tBNeg.toFixed(1)}<span class="kpi-unit">kWh</span></div><div class="kpi-sub">Energía extra consumida de red</div></div>
+    <div class="kpi am"><div class="kpi-lbl">Autosuficiencia</div><div class="kpi-val">${autosuf.toFixed(1)}<span class="kpi-unit">%</span></div><div class="kpi-sub">% no dependiente de red</div></div>
+    <div class="kpi tl"><div class="kpi-lbl">Día mayor energía LOAD</div><div class="kpi-val">${topD[1].ls.toFixed(1)}<span class="kpi-unit">kWh</span></div><div class="kpi-sub">${topD[0]}</div><div class="kpi-bdg bdg-am">${DOW[dow(topD[0])]}</div></div>`;
+}
+
+function renderDaily(days){
+  const e=Object.entries(days).sort((a,b)=>a[0]>b[0]?1:-1);
+  cD=dc(cD);
+  if(!e.length)return;
+  const ds=[];
+  if(visVars.load)ds.push({label:'LOAD',data:e.map(([,v])=>+v.ls.toFixed(3)),backgroundColor:'rgba(91,141,246,.75)',borderWidth:0});
+  if(visVars.main)ds.push({label:'RED (MAIN)',data:e.map(([,v])=>+v.ms.toFixed(3)),backgroundColor:'rgba(52,211,153,.5)',borderWidth:0});
+  if(visVars.bat){
+    ds.push({label:'BAT Descarga',data:e.map(([,v])=>+v.bsPos.toFixed(3)),backgroundColor:'rgba(167,139,250,.65)',borderWidth:0});
+    ds.push({label:'BAT Carga',data:e.map(([,v])=>-v.bsNeg.toFixed(3)),backgroundColor:'rgba(167,139,250,.28)',borderWidth:0});
+  }
+  if(!ds.length)return;
+  cD=new Chart(document.getElementById('cDaily'),{type:'bar',data:{labels:e.map(([d])=>d),datasets:ds},options:{...SC,scales:{x:{...SC.scales.x,ticks:{...SC.scales.x.ticks,maxTicksLimit:18,maxRotation:45}},y:{...SC.scales.y,title:{display:true,text:'kWh',color:'#6b7394'}}},plugins:{...SC.plugins,tooltip:{mode:'index',intersect:false}}}});
+}
+
+function renderMonth(days){
+  const m={};
+  for(const[d,v]of Object.entries(days)){const k=d.slice(0,7);if(!m[k])m[k]={ls:0,ms:0,bsPos:0,bsNeg:0};m[k].ls+=v.ls;m[k].ms+=v.ms;m[k].bsPos+=v.bsPos;m[k].bsNeg+=v.bsNeg;}
+  const ks=Object.keys(m).sort();
+  cM=dc(cM);
+  if(!ks.length)return;
+  const ds=[];
+  if(visVars.load)ds.push({label:'LOAD',data:ks.map(k=>+m[k].ls.toFixed(1)),backgroundColor:'rgba(91,141,246,.75)',borderWidth:0});
+  if(visVars.main)ds.push({label:'RED',data:ks.map(k=>+m[k].ms.toFixed(1)),backgroundColor:'rgba(52,211,153,.5)',borderWidth:0});
+  if(visVars.bat){
+    ds.push({label:'BAT Descarga',data:ks.map(k=>+m[k].bsPos.toFixed(1)),backgroundColor:'rgba(167,139,250,.65)',borderWidth:0});
+    ds.push({label:'BAT Carga',data:ks.map(k=>-m[k].bsNeg.toFixed(1)),backgroundColor:'rgba(167,139,250,.28)',borderWidth:0});
+  }
+  if(!ds.length)return;
+  cM=new Chart(document.getElementById('cMonth'),{type:'bar',data:{labels:ks.map(k=>{const[y,mo]=k.split('-');return MON[+mo-1]+' '+y.slice(2);}),datasets:ds},options:{...SC,scales:{x:{...SC.scales.x,ticks:{...SC.scales.x.ticks,maxRotation:45}},y:{...SC.scales.y,title:{display:true,text:'kWh',color:'#6b7394'}}}}});
+}
+
+function renderDow(days){
+  const d=Array(7).fill(0).map(()=>({ls:0,ms:0,bsPos:0,bsNeg:0,n:0}));
+  for(const[dt,v]of Object.entries(days)){const i=dow(dt);d[i].ls+=v.ls;d[i].ms+=v.ms;d[i].bsPos+=v.bsPos;d[i].bsNeg+=v.bsNeg;d[i].n++;}
+  cDw=dc(cDw);
+  const ds=[];
+  if(visVars.load)ds.push({label:'LOAD',data:d.map(x=>x.n?+(x.ls/x.n).toFixed(2):0),backgroundColor:'rgba(91,141,246,.75)',borderWidth:0});
+  if(visVars.main)ds.push({label:'RED',data:d.map(x=>x.n?+(x.ms/x.n).toFixed(2):0),backgroundColor:'rgba(52,211,153,.5)',borderWidth:0});
+  if(visVars.bat){
+    ds.push({label:'BAT Desc.',data:d.map(x=>x.n?+(x.bsPos/x.n).toFixed(2):0),backgroundColor:'rgba(167,139,250,.65)',borderWidth:0});
+    ds.push({label:'BAT Carga',data:d.map(x=>x.n?-(x.bsNeg/x.n).toFixed(2):0),backgroundColor:'rgba(167,139,250,.28)',borderWidth:0});
+  }
+  if(!ds.length)return;
+  cDw=new Chart(document.getElementById('cDow'),{type:'bar',data:{labels:DOW,datasets:ds},options:{...SC,scales:{x:{...SC.scales.x},y:{...SC.scales.y,title:{display:true,text:'kWh prom',color:'#6b7394'}}}}});
+}
+
+function renderProf(){
+  const f=gf();
+  const hs=Array.from({length:f.ht-f.hf+1},(_,i)=>i+f.hf);
+  cP=dc(cP);
+  const ds=[];
+  const base={fill:true,tension:.4,pointRadius:3,borderWidth:2};
+  if(visVars.load)ds.push({label:'LOAD',data:hs.map(h=>+(HOURLY[h]?.l||0)),borderColor:'#5b8df6',backgroundColor:'rgba(91,141,246,.1)',...base});
+  if(visVars.main)ds.push({label:'RED (MAIN)',data:hs.map(h=>+(HOURLY[h]?.m||0)),borderColor:'#34d399',backgroundColor:'rgba(52,211,153,.07)',...base});
+  if(visVars.bat)ds.push({
+    label:'BATERÍA (±)',
+    data:hs.map(h=>+(HOURLY[h]?.b||0)), // signed: neg=charging, pos=discharging
+    borderColor:'#a78bfa',backgroundColor:'rgba(167,139,250,.07)',
+    ...base,borderWidth:1.5,borderDash:[5,4]
+  });
+  if(!ds.length)return;
+  cP=new Chart(document.getElementById('cProf'),{type:'line',data:{labels:hs.map(h=>h+':00'),datasets:ds},options:{
+    ...SC,
+    plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false,callbacks:{label:c=>{
+      const v=c.parsed.y.toFixed(3);
+      if(c.dataset.label.includes('BATERÍA')){
+        const dir=c.parsed.y<0?' ↓ cargando':c.parsed.y>0?' ↑ descargando':'';
+        return `BAT: ${v} kW${dir}`;
+      }
+      return `${c.dataset.label}: ${v} kW`;
+    }}}},
+    scales:{
+      x:{...SC.scales.x,ticks:{...SC.scales.x.ticks,autoSkip:false,maxRotation:45}},
+      y:{...SC.scales.y,title:{display:true,text:'kW promedio',color:'#6b7394'},
+        grid:{color:ctx=>ctx.tick.value===0?'rgba(255,255,255,.2)':'rgba(255,255,255,0.04)'}}
+    }
+  }});
+}
+
+function renderProfIns(){
+  const all=Object.entries(HOURLY);
+  if(!all.length){document.getElementById('profIns').innerHTML='<div class="nores">Sin datos</div>';return;}
+  const pk=all.reduce((a,b)=>b[1].l>a[1].l?b:a,all[0]);
+  const mn=all.reduce((a,b)=>b[1].l<a[1].l?b:a,all[0]);
+  const bCh=all.filter(([,v])=>v.b<-0.05);
+  const bDs=all.filter(([,v])=>v.b>0.05);
+  document.getElementById('profIns').innerHTML=`
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;font-size:13px">
+      <div><div style="color:var(--muted);margin-bottom:4px;font-size:10px;text-transform:uppercase;letter-spacing:.06em">Hora pico consumo</div><div style="font-size:24px;font-weight:700;color:var(--accent);font-family:'JetBrains Mono',monospace">${pk[0]}:00 h</div><div style="color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:12px">${pk[1].l.toFixed(2)} kW prom.</div></div>
+      <div><div style="color:var(--muted);margin-bottom:4px;font-size:10px;text-transform:uppercase;letter-spacing:.06em">Hora menor consumo</div><div style="font-size:24px;font-weight:700;color:var(--green);font-family:'JetBrains Mono',monospace">${mn[0]}:00 h</div><div style="color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:12px">${mn[1].l.toFixed(2)} kW prom.</div></div>
+      <div><div style="color:var(--muted);margin-bottom:4px;font-size:10px;text-transform:uppercase;letter-spacing:.06em">Horas carga batería</div><div style="font-size:24px;font-weight:700;color:var(--purple);font-family:'JetBrains Mono',monospace">${bCh.length} h</div><div style="color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:11px">${bCh.slice(0,8).map(([h])=>h+':00').join('  ')||'Ninguna'}</div></div>
+      <div><div style="color:var(--muted);margin-bottom:4px;font-size:10px;text-transform:uppercase;letter-spacing:.06em">Horas descarga batería</div><div style="font-size:24px;font-weight:700;color:var(--amber);font-family:'JetBrains Mono',monospace">${bDs.length} h</div><div style="color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:11px">${bDs.slice(0,8).map(([h])=>h+':00').join('  ')||'Ninguna'}</div></div>
+    </div>`;
+}
+
+let tdata=[];
+function renderTbl(){
+  const days=gdays();
+  const q=(document.getElementById('srch').value||'').toLowerCase();
+  tdata=Object.entries(days).map(([d,v],i)=>({i,date:d,dow:DOW[dow(d)],ls:v.ls,ms:v.ms,bsPos:v.bsPos,bsNeg:v.bsNeg,lm:v.lm,mm:v.mm,bm:v.bm,lmt:v.lmt||''}))
+    .filter(r=>!q||r.date.includes(q)||r.dow.toLowerCase().includes(q));
+  tdata.sort((a,b)=>sortDir*(b[sortKey]-a[sortKey]));
+  const mL=Math.max(...tdata.map(r=>r.lm),1);
+  const body=document.getElementById('tBody');
+  if(!tdata.length){body.innerHTML='<tr><td colspan="11" class="nores">Sin resultados</td></tr>';return;}
+  body.innerHTML=tdata.slice(0,300).map((r,i)=>`<tr>
+    <td style="color:var(--faint)">${i+1}</td>
+    <td style="font-weight:600">${r.date}</td>
+    <td style="color:var(--muted)">${r.dow}</td>
+    <td style="color:var(--accent)">${r.ls.toFixed(3)}</td>
+    <td style="color:var(--green)">${r.ms.toFixed(3)}</td>
+    <td style="color:var(--purple)">${r.bsPos.toFixed(3)}</td>
+    <td style="color:var(--pink)">${r.bsNeg.toFixed(3)}</td>
+    <td style="color:var(--teal);font-weight:700">${r.lm.toFixed(2)}<span class="bi" style="background:var(--teal);width:${Math.round(r.lm/mL*55)}px"></span></td>
+    <td>${r.mm.toFixed(2)}</td>
+    <td style="color:var(--purple)">${r.bm.toFixed(2)}</td>
+    <td style="color:var(--muted)">${r.lmt?r.lmt.slice(11):''}</td>
+  </tr>`).join('');
+}
+function sort(k){if(sortKey===k)sortDir*=-1;else{sortKey=k;sortDir=-1;}renderTbl();}
+
+function renderTL(){
+  const raw=grow();
+  const maxPts=3000;
+  const step=raw.length>maxPts?Math.ceil(raw.length/maxPts):1;
+  const data=raw.filter((_,i)=>i%step===0);
+  cT=dc(cT);
+  const ds=[];
+  const base={pointRadius:0,borderWidth:1.5,tension:0};
+  if(visVars.load)ds.push({label:'LOAD',data:data.map(r=>r.l),borderColor:'#5b8df6',...base});
+  if(visVars.main)ds.push({label:'RED (MAIN)',data:data.map(r=>r.m),borderColor:'#34d399',...base});
+  if(visVars.bat)ds.push({
+    label:'BATERÍA',
+    data:data.map(r=>r.b), // signed: negative=charging, positive=discharging
+    borderColor:'#a78bfa',...base,borderWidth:1
+  });
+  if(!ds.length)return;
+  cT=new Chart(document.getElementById('cTL'),{type:'line',data:{labels:data.map(r=>r.ts.replace('T',' ')),datasets:ds},options:{
+    ...SC,
+    plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false,callbacks:{label:c=>{
+      const v=c.parsed.y.toFixed(3);
+      if(c.dataset.label==='BATERÍA'){
+        const dir=c.parsed.y<0?' ↓ cargando':c.parsed.y>0?' ↑ descargando':'';
+        return `BAT: ${v} kW${dir}`;
+      }
+      return `${c.dataset.label}: ${v} kW`;
+    }}}},
+    scales:{
+      x:{...SC.scales.x,ticks:{...SC.scales.x.ticks,maxTicksLimit:14,maxRotation:45}},
+      y:{...SC.scales.y,title:{display:true,text:'kW',color:'#6b7394'},
+        grid:{color:ctx=>ctx.tick.value===0?'rgba(255,255,255,.2)':'rgba(255,255,255,0.04)'}}
+    }
+  }});
+}
+
+function renderCFE(){
+  if(!CFE_DATA){document.getElementById('cfeContent').innerHTML='<div class="nores">Sin datos cargados</div>';return;}
+  const{result,monthly}=CFE_DATA;
+  const COLOR={base:'var(--green)',intermedia:'var(--amber)',punta:'var(--red)'};
+  const ICON={base:'🟢',intermedia:'🟡',punta:'🔴'};
+  const BLABEL={base:'BASE',intermedia:'INTERMEDIA',punta:'PUNTA'};
+
+  let html='';
+
+  for(const periodo of ['verano','invierno']){
+    const hasAny=Object.values(result[periodo]).some(b=>b.n>0);
+    if(!hasAny)continue;
+    const pLabel=periodo==='verano'?'☀️ Verano (Abr–Oct)':'❄️ Invierno (Nov–Mar)';
+    const pColor=periodo==='verano'?'var(--amber)':'var(--accent)';
+    html+=`<div style="margin-bottom:28px">
+      <div style="font-size:14px;font-weight:700;color:${pColor};margin-bottom:14px">${pLabel}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:14px">`;
+
+    for(const bloque of ['base','intermedia','punta']){
+      const d=result[periodo][bloque];
+      if(!d.n)continue;
+      const hasBat = d.batEnMm > 0;   // ¿descargaba bat cuando MAIN estuvo en su pico?
+      const pct = d.mmEstSinBat > 0 ? (d.batEnMm / d.mmEstSinBat * 100) : 0;
+
+      html+=`
+      <div style="background:var(--bg3);border:1px solid var(--border);border-radius:14px;overflow:hidden">
+
+        <!-- Header bloque -->
+        <div style="background:var(--bg4);padding:10px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid ${COLOR[bloque]}">
+          <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:${COLOR[bloque]};font-family:'JetBrains Mono',monospace">${ICON[bloque]} ${BLABEL[bloque]}</span>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span style="font-size:9px;padding:2px 7px;border-radius:99px;font-family:'JetBrains Mono',monospace;${hasBat?'background:rgba(167,139,250,.2);border:1px solid rgba(167,139,250,.5);color:#a78bfa':'background:var(--bg2);border:1px solid var(--border);color:var(--muted)'}">
+              ${hasBat?'⚡ BAT activa':'○ sin BAT'}
+            </span>
+            <span style="font-size:9px;color:var(--muted);font-family:'JetBrains Mono',monospace">${d.mmt}</span>
+          </div>
+        </div>
+
+        <div style="padding:16px">
+          <!-- Ecuación: MAIN + BAT = sin bat -->
+          <div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-family:'JetBrains Mono',monospace;margin-bottom:8px">
+            📸 En el instante del pico MAIN (lo que CFE registra)
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+            <!-- MAIN (CFE ve) -->
+            <div style="flex:1;min-width:80px;background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.3);border-radius:8px;padding:8px 10px;text-align:center">
+              <div style="font-size:8px;color:var(--green);font-family:'JetBrains Mono',monospace;margin-bottom:3px">MAIN medido<br>(CFE factura)</div>
+              <div style="font-size:20px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--green);line-height:1">${d.mm.toFixed(1)}</div>
+              <div style="font-size:9px;color:var(--muted)">kW</div>
+            </div>
+
+            ${hasBat?`
+            <div style="font-size:16px;color:var(--purple);font-weight:700">+</div>
+            <!-- BAT en ese mismo instante -->
+            <div style="flex:1;min-width:80px;background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.35);border-radius:8px;padding:8px 10px;text-align:center">
+              <div style="font-size:8px;color:var(--purple);font-family:'JetBrains Mono',monospace;margin-bottom:3px">BAT descarga<br>en ese instante</div>
+              <div style="font-size:20px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--purple);line-height:1">${d.batEnMm.toFixed(1)}</div>
+              <div style="font-size:9px;color:var(--muted)">kW</div>
+            </div>
+            <div style="font-size:16px;color:var(--muted);font-weight:700">=</div>
+            <!-- Sin bat hubiera sido -->
+            <div style="flex:1;min-width:80px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);border-radius:8px;padding:8px 10px;text-align:center">
+              <div style="font-size:8px;color:var(--red);font-family:'JetBrains Mono',monospace;margin-bottom:3px">Sin bat<br>CFE hubiera visto</div>
+              <div style="font-size:20px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--red);line-height:1">${d.mmEstSinBat.toFixed(1)}</div>
+              <div style="font-size:9px;color:var(--muted)">kW</div>
+            </div>`:`
+            <div style="flex:2;background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;text-align:center">
+              <div style="font-size:9px;color:var(--muted);font-family:'JetBrains Mono',monospace">Batería no descargó en el pico</div>
+            </div>`}
+          </div>
+
+          ${hasBat?`
+          <div style="background:var(--bg2);border-radius:6px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px">
+            <div style="font-size:10px;color:var(--purple);font-family:'JetBrains Mono',monospace">⚡ Reducción: <strong style="font-size:13px">${d.batEnMm.toFixed(1)} kW</strong></div>
+            <div style="flex:1;height:6px;background:var(--border);border-radius:3px;overflow:hidden">
+              <div style="height:100%;width:${Math.min(100,pct).toFixed(1)}%;background:var(--purple);border-radius:3px"></div>
+            </div>
+            <div style="font-size:11px;font-weight:700;color:var(--purple);font-family:'JetBrains Mono',monospace">${pct.toFixed(1)}%</div>
+          </div>
+          ${d.batPicoMax > d.batEnMm ? `
+          <div style="font-size:9px;color:var(--purple);font-family:'JetBrains Mono',monospace;margin-bottom:8px">
+            Pico máx. BAT en bloque: <strong>${d.batPicoMax.toFixed(1)} kW</strong> <span style="color:var(--muted)">(${d.batPicoTs})</span>
+          </div>`:''}`:''}
+
+          <!-- Energías del bloque -->
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;border-top:1px solid var(--border);padding-top:10px">
+            <div style="text-align:center">
+              <div style="font-size:8px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-bottom:2px">E.LOAD</div>
+              <div style="font-size:12px;font-weight:700;font-family:'JetBrains Mono',monospace">${d.ls.toFixed(0)}<span style="font-size:8px;color:var(--muted)"> kWh</span></div>
+            </div>
+            <div style="text-align:center">
+              <div style="font-size:8px;color:var(--green);font-family:'JetBrains Mono',monospace;margin-bottom:2px">E.RED</div>
+              <div style="font-size:12px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--green)">${d.ms.toFixed(0)}<span style="font-size:8px;color:var(--muted)"> kWh</span></div>
+            </div>
+            <div style="text-align:center">
+              <div style="font-size:8px;color:var(--purple);font-family:'JetBrains Mono',monospace;margin-bottom:2px">BAT desc.</div>
+              <div style="font-size:12px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--purple)">${d.bsPos.toFixed(0)}<span style="font-size:8px;color:var(--muted)"> kWh</span></div>
+            </div>
+            <div style="text-align:center">
+              <div style="font-size:8px;color:var(--pink);font-family:'JetBrains Mono',monospace;margin-bottom:2px">BAT carga</div>
+              <div style="font-size:12px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--pink)">${d.bsNeg.toFixed(0)}<span style="font-size:8px;color:var(--muted)"> kWh</span></div>
+            </div>
+          </div>
+
+        </div>
+      </div>`;
+    }
+    html+=`</div></div>`;
+  }
+
+  // ── Tabla mensual ──
+  const mKeys=Object.keys(monthly).sort();
+  if(mKeys.length){
+    html+=`<div style="margin-top:8px">
+      <div style="font-size:13px;font-weight:700;margin-bottom:10px">📅 Detalle mensual por bloque CFE</div>
+      <div style="overflow-x:auto"><table><thead><tr>
+        <th>Mes</th><th>Período</th><th>Bloque</th>
+        <th style="color:var(--green)">MAIN medido (kW)<br><span style="font-weight:400;font-size:9px">CFE factura</span></th>
+        <th style="color:var(--purple)">BAT descarga (kW)<br><span style="font-weight:400;font-size:9px">mismo instante</span></th>
+        <th style="color:var(--red)">Dem. real sitio (kW)<br><span style="font-weight:400;font-size:9px">sin bat hubiera sido</span></th>
+        <th style="color:var(--purple)">Reducción (kW / %)</th>
+        <th>Timestamp pico</th>
+        <th>E. LOAD (kWh)</th><th>E. RED (kWh)</th>
+        <th style="color:var(--purple)">BAT desc. (kWh)</th><th style="color:var(--pink)">BAT carga (kWh)</th>
+      </tr></thead><tbody>`;
+    for(const k of mKeys){
+      const mb=monthly[k];
+      const[y,m]=mb.mes.split('-');
+      const mesLabel=MON[+m-1]+' '+y;
+      const pct=mb.demReal>0?(mb.reduccion/mb.demReal*100):0;
+      html+=`<tr>
+        <td style="font-weight:600">${mesLabel}</td>
+        <td style="color:${mb.periodo==='verano'?'var(--amber)':'var(--accent)'}">${mb.periodo}</td>
+        <td style="color:${COLOR[mb.bloque]};font-weight:700">${ICON[mb.bloque]} ${BLABEL[mb.bloque]}</td>
+        <td style="color:var(--green);font-weight:700">${mb.mm.toFixed(2)}</td>
+        <td style="color:var(--purple);font-weight:700">${mb.batEnMm>0?'+'+mb.batEnMm.toFixed(2):'—'}</td>
+        <td style="color:var(--red);font-weight:700">${mb.mmEstSinBat.toFixed(2)}</td>
+        <td style="color:var(--purple)">${mb.batEnMm>0?'▼'+mb.batEnMm.toFixed(2)+' ('+( mb.mmEstSinBat>0?(mb.batEnMm/mb.mmEstSinBat*100).toFixed(1):0)+'%)':'—'}</td>
+        <td style="color:var(--muted);font-size:11px">${mb.mmt}</td>
+        <td>${mb.ls.toFixed(1)}</td><td style="color:var(--green)">${mb.ms.toFixed(1)}</td>
+        <td style="color:var(--purple)">${mb.bsPos.toFixed(1)}</td>
+        <td style="color:var(--pink)">${mb.bsNeg.toFixed(1)}</td>
+      </tr>`;
+    }
+    html+=`</tbody></table></div></div>`;
+  }
+
+  // ── Referencia horarios ──
+  html+=`<div style="margin-top:18px;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:14px;font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;line-height:1.9">
+    <div style="color:var(--text);font-weight:600;margin-bottom:8px;font-size:12px">📋 Horarios CFE — Tarifa GDMTH</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+      <div>
+        <div style="color:var(--amber);margin-bottom:5px;font-weight:600">☀️ VERANO (Abr–Oct)</div>
+        <div><strong>Lun–Vie:</strong> 🟢 00–06h &nbsp;🟡 06–20h &nbsp;🔴 20–22h &nbsp;🟢 22–24h</div>
+        <div><strong>Sábado:</strong> 🟢 00–07h &nbsp;🟡 07–20h &nbsp;🔴 20–22h &nbsp;🟢 22–24h</div>
+        <div><strong>Domingo:</strong> 🟢 Todo el día</div>
+      </div>
+      <div>
+        <div style="color:var(--accent);margin-bottom:5px;font-weight:600">❄️ INVIERNO (Nov–Mar)</div>
+        <div><strong>Lun–Vie:</strong> 🟢 00–06h &nbsp;🟡 06–18h &nbsp;🔴 18–22h &nbsp;🟢 22–24h</div>
+        <div><strong>Sábado:</strong> 🟢 00–07h &nbsp;🟡 07–18h &nbsp;🔴 18–22h &nbsp;🟢 22–24h</div>
+        <div><strong>Domingo:</strong> 🟢 Todo el día</div>
+      </div>
+    </div>
+    <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);color:var(--accent);font-size:10px;line-height:1.7">
+      💡 <strong>Metodología de reducción:</strong> En cada intervalo de 5 min se calcula la demanda real del sitio = MAIN + descarga_batería.
+      El pico de esa suma es la demanda que CFE <em>habría</em> facturado sin el BESS.
+      La reducción = demanda_real_pico − MAIN_pico_medido.
+      <br>Ejemplo: MAIN=200 kW · Batería descargando 100 kW → demanda real sitio = 300 kW → reducción = 100 kW → CFE ve solo 200 kW.
+    </div>
+  </div>`;
+
+  // ── Panel de diagnóstico: verificar columnas ──
+  const tzOff = getTzOffset();
+  const firstRows = allRaw.slice(0, 8);
+  const mainVals = firstRows.map(r=>r.m.toFixed(0));
+  const batVals  = firstRows.map(r=>r.b.toFixed(0));
+  const loadVals = firstRows.map(r=>r.l.toFixed(0));
+  const mainRange = [Math.min(...allRaw.slice(0,200).map(r=>r.m)), Math.max(...allRaw.slice(0,200).map(r=>r.m))];
+  const batRange  = [Math.min(...allRaw.slice(0,200).map(r=>r.b)), Math.max(...allRaw.slice(0,200).map(r=>r.b))];
+  const loadRange = [Math.min(...allRaw.slice(0,200).map(r=>r.l)), Math.max(...allRaw.slice(0,200).map(r=>r.l))];
+
+  html += `<div style="margin-top:18px;background:var(--bg3);border:1px dashed rgba(251,191,36,.4);border-radius:10px;padding:14px">
+    <div style="font-size:12px;font-weight:700;color:var(--amber);margin-bottom:10px">🔬 Diagnóstico — Verificar que las columnas se leen correctamente</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px">
+      <div style="background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.3);border-radius:8px;padding:10px">
+        <div style="font-size:9px;color:var(--green);font-family:'JetBrains Mono',monospace;margin-bottom:4px;font-weight:700">MAIN detectado</div>
+        <div style="font-size:12px;font-family:'JetBrains Mono',monospace;color:var(--text);margin-bottom:4px">${mainVals.join(' · ')}</div>
+        <div style="font-size:9px;color:var(--muted)">Rango primeras 200 filas: ${mainRange[0].toFixed(0)}–${mainRange[1].toFixed(0)} kW</div>
+      </div>
+      <div style="background:rgba(167,139,250,.08);border:1px solid rgba(167,139,250,.3);border-radius:8px;padding:10px">
+        <div style="font-size:9px;color:#a78bfa;font-family:'JetBrains Mono',monospace;margin-bottom:4px;font-weight:700">BAT detectado</div>
+        <div style="font-size:12px;font-family:'JetBrains Mono',monospace;color:var(--text);margin-bottom:4px">${batVals.join(' · ')}</div>
+        <div style="font-size:9px;color:var(--muted)">Rango: ${batRange[0].toFixed(0)}–${batRange[1].toFixed(0)} kW</div>
+      </div>
+      <div style="background:rgba(91,141,246,.08);border:1px solid rgba(91,141,246,.3);border-radius:8px;padding:10px">
+        <div style="font-size:9px;color:var(--accent);font-family:'JetBrains Mono',monospace;margin-bottom:4px;font-weight:700">LOAD detectado</div>
+        <div style="font-size:12px;font-family:'JetBrains Mono',monospace;color:var(--text);margin-bottom:4px">${loadVals.join(' · ')}</div>
+        <div style="font-size:9px;color:var(--muted)">Rango: ${loadRange[0].toFixed(0)}–${loadRange[1].toFixed(0)} kW</div>
+      </div>
+    </div>
+    <div style="overflow-x:auto"><table style="width:100%;font-size:11px;border-collapse:collapse">
+      <thead><tr>
+        <th style="text-align:left;padding:4px 8px;color:var(--muted);font-family:'JetBrains Mono',monospace;border-bottom:1px solid var(--border)">Timestamp (raw CSV)</th>
+        <th style="text-align:right;padding:4px 8px;color:var(--green)">MAIN (kW)</th>
+        <th style="text-align:right;padding:4px 8px;color:#a78bfa">BAT (kW)</th>
+        <th style="text-align:right;padding:4px 8px;color:var(--accent)">LOAD (kW)</th>
+        <th style="text-align:left;padding:4px 8px;color:var(--muted)">Hora local</th>
+      </tr></thead><tbody>
+      ${firstRows.map(r => {
+        const lr2 = localizeRow(r, tzOff);
+        const lts2 = lr2.date + ' ' + String(lr2.hour).padStart(2,'0') + ':' + String(lr2.min).padStart(2,'0');
+        return `<tr style="border-bottom:1px solid var(--border)">
+          <td style="padding:3px 8px;font-family:'JetBrains Mono',monospace;font-size:10px">${r.ts}</td>
+          <td style="padding:3px 8px;text-align:right;color:var(--green);font-family:'JetBrains Mono',monospace;font-weight:700">${r.m.toFixed(1)}</td>
+          <td style="padding:3px 8px;text-align:right;color:#a78bfa;font-family:'JetBrains Mono',monospace">${r.b.toFixed(1)}</td>
+          <td style="padding:3px 8px;text-align:right;color:var(--accent);font-family:'JetBrains Mono',monospace">${r.l.toFixed(1)}</td>
+          <td style="padding:3px 8px;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted)">${lts2}</td>
+        </tr>`;
+      }).join('')}
+      </tbody>
+    </table></div>
+    <div style="margin-top:8px;font-size:10px;color:var(--amber);font-family:'JetBrains Mono',monospace">
+      ⚠ Verifica que MAIN = red eléctrica, BAT = batería (0 o +/-), LOAD = consumo total del sitio.
+      Si están invertidos, el CSV tiene un orden de columnas diferente al esperado.
+    </div>
+  </div>`;
+
+  document.getElementById('cfeContent').innerHTML=html;
+}
+
+function showTab(n){
+  document.querySelectorAll('.tab').forEach((t,i)=>{const ns=['ov','pr','rk','tl','cfe'];t.classList.toggle('on',ns[i]===n);});
+  document.querySelectorAll('.sec').forEach(s=>s.classList.remove('on'));
+  document.getElementById('tab-'+n).classList.add('on');
+  if(n==='pr'){renderProf();renderProfIns();}
+  if(n==='rk')renderTbl();
+  if(n==='tl')renderTL();
+  if(n==='cfe')renderCFE();
+}
+
+// ── PDF ─────────────────────────────────────────────────────────────────────
+function openPdfModal(){document.getElementById('pdfModal').classList.remove('hidden');}
+function closePdfModal(){document.getElementById('pdfModal').classList.add('hidden');}
+
+function generatePDF(){
+  const title=document.getElementById('pdfTitle').value||'Análisis Energético';
+  const company=document.getElementById('pdfCompany').value;
+  const author=document.getElementById('pdfAuthor').value;
+  const inclKpi=document.getElementById('pdfChkKpi').checked;
+  const inclPeak=document.getElementById('pdfChkPeak').checked;
+  const inclDaily=document.getElementById('pdfChkDaily').checked;
+  const inclProf=document.getElementById('pdfChkProfile').checked;
+  const inclAna=document.getElementById('pdfChkAnalysis').checked;
+  closePdfModal();
+
+  const days=gdays();
+  const e=Object.entries(days).sort((a,b)=>a[0]>b[0]?1:-1);
+  let tL=0,tM=0,tBPos=0,tBNeg=0;
+  for(const[,v]of e){tL+=v.ls;tM+=v.ms;tBPos+=v.bsPos;tBNeg+=v.bsNeg;}
+  let xL=0,xM=0,xB=0,xLt='',xMt='',xBt='';
+  for(const[,v]of e){
+    if(v.lm>xL){xL=v.lm;xLt=v.lmt;}
+    if(v.mm>xM){xM=v.mm;xMt=v.mmt;}
+    if(v.bm>xB){xB=v.bm;xBt=v.bmt;}
+  }
+  const f=gf();
+  const now=new Date().toLocaleDateString('es-MX',{year:'numeric',month:'long',day:'numeric'});
+  const autosuf=tL>0?((1-tM/tL)*100).toFixed(1):0;
+  const batBalance=tBPos-tBNeg;
+  const peakHour=Object.entries(HOURLY).length?Object.entries(HOURLY).reduce((a,b)=>b[1].l>a[1].l?b:a,Object.entries(HOURLY)[0]):['0',{l:0}];
+
+  let html=`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${title}</title>
+  <style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Syne:wght@400;600;700&display=swap');
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Syne',Arial,sans-serif;color:#111;background:#fff;padding:36px 40px;font-size:13px;line-height:1.5}
+  h1{font-size:28px;font-weight:700;margin-bottom:4px;color:#0f172a}
+  h2{font-size:14px;font-weight:700;margin:28px 0 10px;color:#0f172a;border-bottom:2px solid #5b8df6;padding-bottom:6px;text-transform:uppercase;letter-spacing:.05em;font-family:'JetBrains Mono',monospace}
+  .meta{color:#64748b;font-size:11px;margin-bottom:4px;font-family:'JetBrains Mono',monospace}
+  .cover{background:linear-gradient(135deg,#0f172a 0%,#1e3a5f 100%);color:#fff;border-radius:14px;padding:30px 36px;margin-bottom:32px}
+  .cover h1{color:#fff;margin-bottom:8px}
+  .cover .meta{color:rgba(255,255,255,.65)}
+  .badge{display:inline-block;background:rgba(91,141,246,.25);border:1px solid rgba(91,141,246,.5);color:#93c5fd;border-radius:6px;padding:3px 10px;font-size:10px;font-family:'JetBrains Mono',monospace;margin-top:10px}
+  .kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:8px}
+  .kpi-card{background:#f8faff;border:1px solid #e2e8f0;border-radius:10px;padding:14px;border-top:3px solid #5b8df6}
+  .kpi-card.gr{border-top-color:#34d399}.kpi-card.pu{border-top-color:#a78bfa}.kpi-card.am{border-top-color:#f59e0b}.kpi-card.tl{border-top-color:#2dd4bf}.kpi-card.pk{border-top-color:#ec4899}
+  .kl{font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:#94a3b8;font-weight:600;margin-bottom:7px;font-family:'JetBrains Mono',monospace}
+  .kv{font-size:22px;font-weight:700;color:#0f172a;font-family:'JetBrains Mono',monospace}
+  .ku{font-size:11px;color:#94a3b8;margin-left:2px}
+  .ks{font-size:10px;color:#64748b;margin-top:3px;font-family:'JetBrains Mono',monospace}
+  .peak-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:8px}
+  .pc{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:14px}
+  .pl{font-size:9px;text-transform:uppercase;letter-spacing:.07em;color:#15803d;font-weight:600;margin-bottom:5px;font-family:'JetBrains Mono',monospace}
+  .pv{font-size:20px;font-weight:700;color:#14532d;font-family:'JetBrains Mono',monospace}
+  .pm{font-size:10px;color:#64748b;margin-top:3px;font-family:'JetBrains Mono',monospace}
+  table{width:100%;border-collapse:collapse;font-size:11px;margin-top:8px}
+  thead th{background:#0f172a;color:#fff;padding:7px 10px;text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:.05em;font-family:'JetBrains Mono',monospace;font-weight:600}
+  tbody tr:nth-child(even){background:#f8faff}
+  tbody td{padding:5px 10px;border-bottom:1px solid #e2e8f0;font-family:'JetBrains Mono',monospace;font-size:11px}
+  .ana{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:18px;margin-top:10px}
+  .ana p{margin-bottom:10px;line-height:1.7;color:#1c1917;font-size:13px}
+  .ana ul{padding-left:18px;margin-bottom:10px}
+  .ana li{margin-bottom:6px;line-height:1.7;color:#1c1917;font-size:13px}
+  .footer{margin-top:36px;text-align:center;font-size:10px;color:#cbd5e1;font-family:'JetBrains Mono',monospace;border-top:1px solid #e2e8f0;padding-top:12px}
+  @media print{body{padding:18px 20px}.cover{-webkit-print-color-adjust:exact;print-color-adjust:exact}thead th{-webkit-print-color-adjust:exact;print-color-adjust:exact}.kpi-grid{page-break-inside:avoid}.peak-grid{page-break-inside:avoid}}
+  </style></head><body>`;
+
+  html+=`<div class="cover">
+    <h1>${title}</h1>
+    ${company?`<div class="meta">📍 ${company}</div>`:''}
+    ${author?`<div class="meta">👤 Analista: ${author}</div>`:''}
+    <div class="meta">📅 Período: ${f.from} → ${f.to} · ${e.length} días analizados</div>
+    <div class="meta">🗓 Generado: ${now}</div>
+    <div class="badge">Dashboard Energético v4 · LOAD · RED · BATERÍA (±) · CFE México</div>
+  </div>`;
+
+  if(inclKpi){
+    html+=`<h2>Indicadores Clave del Período</h2>
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kl">Consumo total LOAD</div><div class="kv">${tL.toFixed(1)}<span class="ku">kWh</span></div><div class="ks">${e.length} días · ${(tL/e.length).toFixed(2)} kWh/día</div></div>
+      <div class="kpi-card gr"><div class="kl">Energía de red (MAIN)</div><div class="kv">${tM.toFixed(1)}<span class="ku">kWh</span></div><div class="ks">Prom. ${(tM/e.length).toFixed(2)} kWh/día</div></div>
+      <div class="kpi-card pu"><div class="kl">Batería descarga (exportada)</div><div class="kv">${tBPos.toFixed(1)}<span class="ku">kWh</span></div><div class="ks">Aporte ${tL>0?(tBPos/tL*100).toFixed(1):0}% al LOAD</div></div>
+      <div class="kpi-card pk"><div class="kl">Batería carga (absorbida)</div><div class="kv">${tBNeg.toFixed(1)}<span class="ku">kWh</span></div><div class="ks">Energía extra de red para cargar bat.</div></div>
+      <div class="kpi-card am"><div class="kl">Balance batería neto</div><div class="kv">${batBalance>=0?'+':''}${batBalance.toFixed(1)}<span class="ku">kWh</span></div><div class="ks">${batBalance>=0?'Neto aporte al sistema':'Neto consumo del sistema'}</div></div>
+      <div class="kpi-card tl"><div class="kl">Autosuficiencia</div><div class="kv">${autosuf}<span class="ku">%</span></div><div class="ks">% consumo no depende de red</div></div>
+    </div>`;
+  }
+
+  if(inclPeak){
+    const BC={'base':'#16a34a','intermedia':'#d97706','punta':'#dc2626'};
+    let cfeHtml='';
+    if(CFE_DATA){
+      const{result,monthly}=CFE_DATA;
+      cfeHtml=`<h2>Demanda Máxima por Bloque CFE — Impacto de Batería</h2>
+      <table><thead><tr>
+        <th>Período</th><th>Bloque</th>
+        <th>Dem. RED facturada (kW)</th><th>Timestamp pico RED</th>
+        <th>Dem. LOAD (kW)</th>
+        <th>Sin batería ~ (kW)</th>
+        <th>Reducción bat. (kW)</th><th>% reducido</th>
+        <th>E. LOAD (kWh)</th><th>E. RED (kWh)</th><th>BAT desc. (kWh)</th>
+      </tr></thead><tbody>`;
+      for(const periodo of ['verano','invierno']){
+        for(const bloque of ['base','intermedia','punta']){
+          const d=result[periodo][bloque];
+          if(!d.n)continue;
+          const pct=d.mmEstSinBat>0?(d.batEnMm/d.mmEstSinBat*100):0;
+          cfeHtml+=`<tr>
+            <td>${periodo==='verano'?'☀️ Verano':'❄️ Invierno'}</td>
+            <td style="font-weight:700;color:${BC[bloque]}">${bloque.toUpperCase()}</td>
+            <td style="font-weight:700;color:${BC[bloque]}">${d.mm.toFixed(2)}</td>
+            <td>${d.mmt}</td>
+            <td>${d.lm.toFixed(2)}</td>
+            <td style="color:#dc2626">${d.batEnMm>0?d.mmEstSinBat.toFixed(2):'—'}</td>
+            <td style="color:#7c3aed;font-weight:700">${d.batEnMm>0?'▼'+d.batEnMm.toFixed(2):'—'}</td>
+            <td style="color:#16a34a">${d.batEnMm>0?pct.toFixed(1)+'%':'—'}</td>
+            <td>${d.ls.toFixed(1)}</td><td>${d.ms.toFixed(1)}</td>
+            <td style="color:#7c3aed">${d.bsPos.toFixed(1)}</td>
+          </tr>`;
+        }
+      }
+      cfeHtml+=`</tbody></table>`;
+      const mKeys=Object.keys(monthly).sort();
+      if(mKeys.length){
+        cfeHtml+=`<h2>Detalle Mensual CFE por Bloque</h2>
+        <table><thead><tr>
+          <th>Mes</th><th>Período</th><th>Bloque</th>
+          <th>Dem. RED (kW)</th><th>Sin bat. (kW)</th><th>Reducción (kW)</th><th>%</th>
+          <th>E. LOAD (kWh)</th><th>E. RED (kWh)</th><th>BAT desc. (kWh)</th><th>BAT carga (kWh)</th>
+        </tr></thead><tbody>`;
+        for(const k of mKeys){
+          const mb=monthly[k];
+          const[y,m]=mb.mes.split('-');
+          const mesLabel=MON[+m-1]+' '+y;
+          const pct=mb.mmEstSinBat>0?(mb.batEnMm/mb.mmEstSinBat*100):0;
+          cfeHtml+=`<tr>
+            <td>${mesLabel}</td>
+            <td>${mb.periodo==='verano'?'☀️':'❄️'} ${mb.periodo}</td>
+            <td style="font-weight:700;color:${BC[mb.bloque]}">${mb.bloque.toUpperCase()}</td>
+            <td style="font-weight:700;color:${BC[mb.bloque]}">${mb.mm.toFixed(2)}</td>
+            <td style="color:#dc2626">${mb.batEnMm>0?mb.mmEstSinBat.toFixed(2):'—'}</td>
+            <td style="color:#7c3aed;font-weight:700">${mb.batEnMm>0?'▼'+mb.batEnMm.toFixed(2):'—'}</td>
+            <td style="color:#16a34a">${mb.batEnMm>0?pct.toFixed(1)+'%':'—'}</td>
+            <td>${mb.ls.toFixed(2)}</td><td>${mb.ms.toFixed(2)}</td>
+            <td style="color:#7c3aed">${mb.bsPos.toFixed(2)}</td>
+            <td style="color:#ec4899">${mb.bsNeg.toFixed(2)}</td>
+          </tr>`;
+        }
+        cfeHtml+=`</tbody></table>
+        <p style="font-size:10px;color:#64748b;margin-top:8px;font-family:monospace">
+          * "Sin bat. estimado" = Dem. RED medida + pico de descarga de batería en ese bloque.
+          La reducción representa el ahorro en demanda facturada por CFE gracias al BESS.
+        </p>`;
+      }
+    }
+    html+=`<h2>Demandas Máximas Globales</h2>
+    <div class="peak-grid">
+      <div class="pc"><div class="pl">Demanda máx. LOAD</div><div class="pv">${xL.toFixed(2)} kW</div><div class="pm">${fmtTs(xLt)}</div></div>
+      <div class="pc"><div class="pl">Demanda máx. RED (MAIN)</div><div class="pv">${xM.toFixed(2)} kW</div><div class="pm">${fmtTs(xMt)}</div></div>
+      <div class="pc"><div class="pl">Dem. máx. BATERÍA (abs)</div><div class="pv">${xB.toFixed(2)} kW</div><div class="pm">${fmtTs(xBt)}</div></div>
+    </div>${cfeHtml}`;
+  }
+
+  if(inclDaily){
+    const top30=[...e].sort((a,b)=>b[1].ls-a[1].ls).slice(0,30);
+    html+=`<h2>Energía Diaria — Top 30 días por consumo LOAD</h2>
+    <table><thead><tr>
+      <th>Fecha</th><th>Día</th><th>LOAD kWh</th><th>RED kWh</th>
+      <th>BAT Descarga kWh</th><th>BAT Carga kWh</th>
+      <th>Pico LOAD kW</th><th>Pico RED kW</th>
+    </tr></thead><tbody>`;
+    for(const[d,v]of top30){
+      html+=`<tr><td>${d}</td><td>${DOW[dow(d)]}</td><td>${v.ls.toFixed(3)}</td><td>${v.ms.toFixed(3)}</td><td>${v.bsPos.toFixed(3)}</td><td>${v.bsNeg.toFixed(3)}</td><td>${v.lm.toFixed(2)}</td><td>${v.mm.toFixed(2)}</td></tr>`;
+    }
+    html+=`</tbody></table>`;
+  }
+
+  if(inclProf){
+    html+=`<h2>Perfil Horario Promedio</h2>
+    <table><thead><tr>
+      <th>Hora</th><th>LOAD kW prom</th><th>RED kW prom</th><th>BAT kW prom</th><th>Estado batería</th>
+    </tr></thead><tbody>`;
+    for(let h=0;h<24;h++){
+      const hd=HOURLY[h];if(!hd)continue;
+      const batState=hd.b<-0.05?'↓ Cargando':hd.b>0.05?'↑ Descargando':'≈ Inactiva';
+      html+=`<tr><td>${h}:00</td><td>${hd.l.toFixed(3)}</td><td>${hd.m.toFixed(3)}</td><td style="font-weight:600">${hd.b.toFixed(3)}</td><td>${batState}</td></tr>`;
+    }
+    html+=`</tbody></table>`;
+  }
+
+  if(inclAna){
+    html+=`<h2>Análisis e Interpretación</h2>
+    <div class="ana">
+      <p><strong>Resumen ejecutivo · Período ${f.from} al ${f.to}:</strong></p>
+      <p>La instalación consumió un total de <strong>${tL.toFixed(1)} kWh</strong> en ${e.length} días (promedio ${(tL/e.length).toFixed(2)} kWh/día). La red eléctrica aportó <strong>${tM.toFixed(1)} kWh</strong> (${tL>0?(tM/tL*100).toFixed(1):0}% del consumo), lo que indica un índice de autosuficiencia del <strong>${autosuf}%</strong>.</p>
+      <ul>
+        <li><strong>Batería — energía descargada (exportada al circuito):</strong> ${tBPos.toFixed(1)} kWh, cubriendo el ${tL>0?(tBPos/tL*100).toFixed(1):0}% del consumo LOAD.</li>
+        <li><strong>Batería — energía cargada (absorbida de la red):</strong> ${tBNeg.toFixed(1)} kWh. Cuando la batería carga, la demanda de RED aumenta simultáneamente.</li>
+        <li><strong>Balance neto de batería:</strong> ${batBalance>=0?'+':''}${batBalance.toFixed(1)} kWh — ${batBalance>=0?'La batería entregó más energía de la que absorbió.':'La batería absorbió más de lo que entregó.'}</li>
+        <li><strong>Hora pico de consumo:</strong> ${peakHour[0]}:00 h con ${peakHour[1].l.toFixed(2)} kW promedio. Demanda máxima instantánea: ${xL.toFixed(2)} kW (${fmtTs(xLt)}).</li>
+        <li><strong>Demanda máxima de red:</strong> ${xM.toFixed(2)} kW (${fmtTs(xMt)}). Determinante si la tarifa incluye cargo por demanda en bloques CFE.</li>
+      </ul>
+      <p><em>Convención: batería negativa = cargando (consume de red, MAIN sube); positiva = descargando (aporta al LOAD, MAIN baja). Los datos están en kW; la energía (kWh) se calcula con intervalos de 5 min.</em></p>
+    </div>`;
+  }
+
+  html+=`<div class="footer">Dashboard Energético · ${now}${author?' · '+author:''}${company?' · '+company:''}</div></body></html>`;
+
+  const win=window.open('','_blank');
+  if(!win){alert('Permite ventanas emergentes para generar el PDF.');return;}
+  win.document.write(html);
+  win.document.close();
+  win.onload=()=>{win.focus();setTimeout(()=>win.print(),600);};
+}
+</script>
+</body>
+</html>
